@@ -142,7 +142,7 @@ flowchart LR
 | D2 | PostgreSQL with JPA/Hibernate | Relational data (users, bottles, rounds, entries); taught in the course; a second stack next to the MongoDB project TravelBlog. |
 | D3 | GitHub login with a session cookie | No own password handling; everyone in the bootcamp has a GitHub account; an `HttpOnly` cookie cannot be read by scripts. |
 | D4 | State computed from timestamps | No job that must run at a deadline; correct even after the server slept; one method that is easy to test. |
-| D5 | Text and dates belong to a round, not to the bottle | A bottle can later be thrown back for a new round (S10) A bottle can later be thrown back for a new round (S10), with all members writing new entries, without rebuilding the database. |
+| D5 | Text and dates belong to a round, not to the bottle | A bottle can later be thrown back for a new round (S10), with all members writing new entries, without rebuilding the database. |
 | D6 | Replaceable clock | Deadlines of years can be tested in seconds, and the demo can move time forward. |
 
 ## Open decisions
