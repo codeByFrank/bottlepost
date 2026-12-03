@@ -7,8 +7,9 @@ Bottlepost is a time capsule for messages: write now, read on the opening date.
 - Goal: a small group, for example a team, that fills one bottle together.
 
 ## Terms
-- **Bottle**: a container for messages with a title and an opening date.
-- **Entry**: the text one member writes into a bottle.
+- **Bottle**: a container for messages with a title.
+- **Round**: one writing period and one opening date of a bottle. The first version has exactly one round per bottle.
+- **Entry**: the text one member writes into a bottle in one round.
 - **Writing period**: the time in which members can join and edit their entries.
 - **Sealed**: the writing period is over; nobody can read or change the entries.
 - **Opened**: the opening date has passed; members can read all entries, but not change them.
@@ -30,10 +31,11 @@ Bottlepost is a time capsule for messages: write now, read on the opening date.
 - S7: Goals: an entry can contain goals, for example "lose 10 kg" or "finish my project"; after opening, the author marks each goal as reached or not.
 - S8: Writing prompts: optional questions that help to start writing.
 - S9: Sea view: the overview shows bottles floating on the sea; the closer to the shore, the closer the opening date. A list view shows the same bottles.
-- S10: Encryption: the texts are stored encrypted in the database.
-- S11: Opening early: while a bottle is sealed, it is opened early only if all members agree.
-- S12: Export as PDF: once a bottle is opened, members can download it as a PDF.
-- S13: Emergency opening: if a member can no longer be reached, the members can ask the admin to open the bottle.
+- S10: Throw back: after a bottle has been opened, the creator can throw it back into the sea for a new round with a new writing period and a new opening date. Every member writes a new entry; the entries of earlier rounds stay readable.
+- S11: Encryption: the texts are stored encrypted in the database.
+- S12: Opening early: while a bottle is sealed, it is opened early only if all members agree.
+- S13: Export as PDF: once a bottle is opened, members can download it as a PDF.
+- S14: Emergency opening: if a member can no longer be reached, the members can ask the admin to open the bottle.
 
 ## Ideas (not decided)
 - Login with email and password
