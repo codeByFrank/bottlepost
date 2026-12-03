@@ -8,7 +8,7 @@ Bottlepost is a time capsule for small groups: members write entries into a bott
 
 - `backend/`: Spring Boot application (Java 25, Maven)
 - `frontend/`: React application (TypeScript, Vite)
-- `docs/`: requirements, architecture and deployment notes
+- `docs`: requirements, architecture and deployment notes
 
 ## Before you change anything
 
