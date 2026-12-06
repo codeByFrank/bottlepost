@@ -13,7 +13,7 @@ Bottlepost is a time capsule for small groups: friends write messages and goals 
 
 ## Tech stack
 
-- Backend: Java 25, Spring Boot 4.1, Spring Security, Spring Data JPA with Hibernate, Maven, Lombok
+- Backend: Java 25, Spring Boot 4.2, Spring Security, Spring Data JPA with Hibernate, Maven, Lombok
 - Database: PostgreSQL
 - Frontend: React 19, TypeScript, Vite, axios
 - Delivery: Docker, GitHub Actions, Docker Hub, Render, SonarQube Cloud
