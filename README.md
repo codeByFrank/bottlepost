@@ -1,2 +1,27 @@
-# bottlepost
-Time capsule for messages: write now, read on the opening date. Capstone project with Java, Spring Boot and React.
+# Bottlepost
+
+**Write now, read on the opening date.**
+
+Bottlepost is a time capsule for small groups: friends write messages and goals into a bottle, and nobody can read them before the opening date, not even the authors. Capstone project of the bootcamp "Java Development with AI" (neuefische), built with Java, Spring Boot, PostgreSQL and React.
+
+> Status: in development. Planned finish: January 2027.
+
+## Documentation
+
+- [Requirements](docs/requirements.md): what Bottlepost does, in the order it is built
+- [Architecture](docs/architecture.md): how it is built and why
+
+## Tech stack
+
+- Backend: Java 25, Spring Boot 4.1, Spring Security, Spring Data JPA with Hibernate, Maven, Lombok
+- Database: PostgreSQL
+- Frontend: React 19, TypeScript, Vite, axios
+- Delivery: Docker, GitHub Actions, Docker Hub, Render, SonarQube Cloud
+
+## How I worked
+
+I designed and wrote this project myself. I used Claude as a tutor and reviewer: to question my decisions, explain concepts and review my pull requests.
+
+---
+
+Developed by Frank David Lee.

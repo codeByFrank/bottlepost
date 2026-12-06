@@ -1,0 +1,151 @@
+# Architecture
+
+How Bottlepost is built and why. The requirements are in `requirements.md`.
+
+## Overview
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React app] -- HTTPS, JSON, session cookie --> S[Spring Boot<br/>REST API under /api]
+  S -- serves the built React files --> B
+  S -- JPA / Hibernate --> D[(PostgreSQL)]
+  B -- login --> G[GitHub OAuth]
+```
+
+- One Docker image contains the backend and the built frontend. Spring Boot serves the React files and the API from the same address.
+- The frontend talks to the backend only through the REST API under `/api`.
+- There is no background job and no message queue.
+
+## Backend
+
+Java 25, Spring Boot 4.1, Maven, Lombok, Spring Data JPA with Hibernate, Spring Security.
+
+| Package | Responsibility |
+|---|---|
+| `controller` | Receives requests, validates input, calls one service. No business logic. |
+| `service` | Business logic: create bottles, compute the state, decide what a user may see. |
+| `repository` | Database access with Spring Data JPA. |
+| `model` | JPA entities. |
+| `dto` | Shapes of requests and responses. Entities never leave the server. |
+| `security` | GitHub login, session, access rules. |
+| `exception` | One place that turns errors into `ProblemDetail` responses. |
+
+Rules:
+- Controller → Service → Repository. A controller never uses a repository directly.
+- Every response is a DTO. The DTO for a sealed bottle has no text field, so the text cannot reach the browser (M4).
+- Time comes from a `java.time.Clock` bean, never from `LocalDateTime.now()` (R2). Tests use a fixed clock.
+
+## States are computed, not stored
+
+A round is in one of three states. The state is not saved in the database; the service computes it from timestamps on every request.
+
+```mermaid
+stateDiagram-v2
+  [*] --> WRITING: bottle created
+  WRITING --> SEALED: now >= writingEndsAt
+  SEALED --> OPENED: now >= opensAt
+```
+
+- First version: `writingEndsAt` is the moment of saving, so a new bottle is `SEALED` at once (M2).
+- Because nothing has to happen at a deadline, the app may sleep on Render for days and still show the right state.
+
+## Data model
+
+```mermaid
+erDiagram
+  APP_USER ||--o{ BOTTLE : creates
+  BOTTLE ||--|{ ROUND : has
+  ROUND ||--o{ ENTRY : contains
+  APP_USER ||--o{ ENTRY : writes
+  APP_USER {
+    UUID id
+    String githubId
+    String displayName
+  }
+  BOTTLE {
+    UUID id
+    String title
+    UUID creatorId
+    Instant createdAt
+  }
+  ROUND {
+    UUID id
+    UUID bottleId
+    int number
+    Instant writingEndsAt
+    Instant opensAt
+  }
+  ENTRY {
+    UUID id
+    UUID roundId
+    UUID authorId
+    String text
+    Instant updatedAt
+  }
+```
+
+- A bottle has one or more rounds; the first version creates exactly one.
+- The text of the first version is an entry written by the creator in round 1.
+- The user table is called `app_user`, because `user` is a reserved word in PostgreSQL.
+- Members and invitations (S1) are added later as their own table; the existing tables stay as they are.
+- All times are stored in UTC and converted to the browser's time zone only in the frontend.
+
+## API (first version)
+
+| Method and path | Purpose |
+|---|---|
+| `GET /oauth2/authorization/github` | Start the GitHub login |
+| `POST /logout` | End the session |
+| `GET /api/me` | The logged-in user |
+| `GET /api/bottles` | Own bottles with title, opening date and state, without text |
+| `POST /api/bottles` | Create a bottle (title, text, opening date in the future) |
+| `GET /api/bottles/{id}` | One bottle; the text only when the state is `OPENED` |
+
+Errors:
+- Errors are `ProblemDetail` (`application/problem+json`); validation errors list the fields.
+- A bottle the user may not see returns `404`, not `403`, so the answer does not reveal that it exists.
+
+## Security
+
+- Login with GitHub through Spring Security OAuth2. Bottlepost stores no passwords; it keeps only the GitHub ID and the display name.
+- The session lives on the server; the browser holds only a cookie (`HttpOnly`, `Secure`, `SameSite=Lax`). No token in browser storage.
+- CSRF protection stays on; the frontend sends the token with every changing request.
+- Secrets (GitHub client secret, database password) come from environment variables, never from the repository.
+
+## Frontend
+
+React 19, TypeScript, Vite, React Router, axios.
+
+- All HTTP calls go through one axios client in `src/api/client.ts`; it turns `ProblemDetail` responses into readable error messages.
+- Every page shows loading, empty, error and success states.
+- During development the Vite proxy forwards `/api` to `http://localhost:8080`.
+- Colors, fonts and motion come from the design prototype and live as CSS variables in one file.
+
+## Deployment
+
+```mermaid
+flowchart LR
+  P[Pull request] --> A[GitHub Actions<br/>build, test, SonarQube]
+  A -- merge to main --> H[Docker Hub]
+  H --> R[Render<br/>one container]
+  R --> N[(PostgreSQL on Neon)]
+```
+
+- Render's free plan sleeps after 15 minutes without visitors; the first request then takes about a minute.
+- The database runs on Neon's free plan, not on Render's free PostgreSQL, which is deleted after 30 days.
+
+## Decisions
+
+| No. | Decision | Reason |
+|---|---|---|
+| D1 | One Docker image for backend and frontend | One free service on Render; same address for frontend and API, so no CORS and the session cookie just works. |
+| D2 | PostgreSQL with JPA/Hibernate | Relational data (users, bottles, rounds, entries); taught in the course; a second stack next to the MongoDB project TravelBlog. |
+| D3 | GitHub login with a session cookie | No own password handling; everyone in the bootcamp has a GitHub account; an `HttpOnly` cookie cannot be read by scripts. |
+| D4 | State computed from timestamps | No job that must run at a deadline; correct even after the server slept; one method that is easy to test. |
+| D5 | Text and dates belong to a round, not to the bottle | A bottle can later be thrown back for a new round (S10), with all members writing new entries, without rebuilding the database. |
+| D6 | Replaceable clock | Deadlines of years can be tested in seconds, and the demo can move time forward. |
+
+## Open decisions
+
+- Database schema: Hibernate `ddl-auto` as in the course, or migrations with Flyway. Decided with the database issue.
+- Database in tests: H2 in memory or a real PostgreSQL with Testcontainers. Decided with the backend skeleton (#3).
