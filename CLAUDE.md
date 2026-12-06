@@ -10,6 +10,13 @@ Bottlepost is a time capsule for small groups: members write entries into a bott
 - `frontend/`: React application (TypeScript, Vite)
 - `docs`: requirements, architecture and deployment notes
 
+## Commands
+
+Backend, in `backend/`:
+
+- Start: `./mvnw spring-boot:run`
+- Build and test: `./mvnw verify`
+- 
 ## Before you change anything
 
 - Read the parts of `docs/requirements.md` and `docs/architecture.md` that the task touches.

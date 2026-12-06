@@ -18,6 +18,19 @@ Bottlepost is a time capsule for small groups: friends write messages and goals 
 - Frontend: React 19, TypeScript, Vite, axios
 - Delivery: Docker, GitHub Actions, Docker Hub, Render, SonarQube Cloud
 
+## Run locally
+
+Backend (needs Java 25), in the folder `backend`:
+
+```bash
+./mvnw spring-boot:run   # starts on http://localhost:8080
+./mvnw verify            # builds and runs all tests
+```
+
+On Windows use `.\mvnw.cmd` instead of `./mvnw`.
+
+Check that it runs: http://localhost:8080/api/health answers `{"status":"ok"}`.
+
 ## How I worked
 
 I designed and wrote this project myself. I used Claude as a tutor and reviewer: to question my decisions, explain concepts and review my pull requests.
