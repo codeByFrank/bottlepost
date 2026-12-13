@@ -18,7 +18,7 @@ flowchart LR
 
 ## Backend
 
-Java 25, Spring Boot 4.1, Maven, Lombok, Spring Data JPA with Hibernate, Spring Security.
+Java 25, Spring Boot 4.2, Maven, Lombok, Spring Data JPA with Hibernate, Spring Security.
 
 | Package | Responsibility |
 |---|---|
