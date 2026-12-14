@@ -31,6 +31,17 @@ On Windows use `.\mvnw.cmd` instead of `./mvnw`.
 
 Check that it runs: http://localhost:8080/api/health answers `{"status":"ok"}`.
 
+Frontend (needs Node.js 20.19 or newer), in the folder `frontend`, with the backend running:
+
+```bash
+npm install
+npm run dev     # starts on http://localhost:5173
+npm run build   # type check and production build
+npm run lint
+```
+
+Check that it runs: http://localhost:5173 shows "Server status: ok".
+
 ## How I worked
 
 I designed and wrote this project myself. I used Claude as a tutor and reviewer: to question my decisions, explain concepts and review my pull requests.
