@@ -5,11 +5,13 @@
 Bottlepost is a time capsule for small groups: friends write messages and goals into a bottle, and nobody can read them before the opening date, not even the authors. Capstone project of the bootcamp "Java Development with AI" (neuefische), built with Java, Spring Boot, PostgreSQL and React.
 
 > Status: in development. Planned finish: January 2027.
+**Live:** https://bottlepost.onrender.com (free plan: the first request after a break can take about a minute)
 
 ## Documentation
 
 - [Requirements](docs/requirements.md): what Bottlepost does, in the order it is built
 - [Architecture](docs/architecture.md): how it is built and why
+- [Deployment](docs/deployment.md): how the app gets from a merge to Render
 
 ## Tech stack
 
