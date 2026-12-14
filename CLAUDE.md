@@ -17,6 +17,13 @@ Backend, in `backend/`:
 - Start: `./mvnw spring-boot:run`
 - Build and test: `./mvnw verify`
 
+Frontend, in `frontend/`:
+
+- Install: `npm install`
+- Start: `npm run dev` (the backend must run on port 8080)
+- Build with type check: `npm run build`
+- Lint: `npm run lint`
+
 ## Before you change anything
 
 - Read the parts of `docs/requirements.md` and `docs/architecture.md` that the task touches.
