@@ -144,6 +144,8 @@ flowchart LR
 | D4 | State computed from timestamps | No job that must run at a deadline; correct even after the server slept; one method that is easy to test. |
 | D5 | Text and dates belong to a round, not to the bottle | A bottle can later be thrown back for a new round (S10), with all members writing new entries, without rebuilding the database. |
 | D6 | Replaceable clock | Deadlines of years can be tested in seconds, and the demo can move time forward. |
+| D7 | Database schema with Flyway migrations; Hibernate only validates (`ddl-auto=validate`) | Every schema change is a reviewed SQL file and runs the same locally, in tests and in production; Hibernate never changes the database on its own. |
+| D8 | Tests run against a real PostgreSQL with Testcontainers | The tests use the same database as production, so a difference between H2 and PostgreSQL cannot hide a bug. |
 
 ## Open decisions
 

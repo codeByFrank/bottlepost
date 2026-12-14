@@ -45,6 +45,20 @@ Settings → Secrets and variables → Actions. They are never committed.
 - Health check path: `/api/health`. Render switches to a new version only when this path answers 200.
 - The free plan sleeps after 15 minutes without visitors; the first request afterwards takes about a minute.
 
+## Database
+
+PostgreSQL 17 on Neon, region Frankfurt. Flyway creates and updates the tables at startup from `backend/src/main/resources/db/migration`.
+
+Environment variables on Render:
+
+| Variable | Value |
+|---|---|
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://<host>/bottlepost?sslmode=require` with the direct (not pooled) host from Neon |
+| `SPRING_DATASOURCE_USERNAME` | database user from Neon |
+| `SPRING_DATASOURCE_PASSWORD` | database password from Neon |
+
+Locally, Docker Compose starts PostgreSQL from `backend/compose.yaml` on port 5433 when the backend starts. Tests start their own PostgreSQL with Testcontainers. Both need Docker running.
+
 ## When a token expires
 
 If the Docker Hub token expires, the deploy workflow fails at the login step. Create a new token on Docker Hub and replace the secret `DOCKERHUB_TOKEN`.

@@ -24,7 +24,7 @@ Bottlepost is a time capsule for small groups: friends write messages and goals 
 
 ## Run locally
 
-Backend (needs Java 25), in the folder `backend`:
+Backend (needs Java 25 and Docker running), in the folder `backend`. A local PostgreSQL starts automatically with Docker Compose:
 
 ```bash
 ./mvnw spring-boot:run   # starts on http://localhost:8080
