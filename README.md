@@ -1,5 +1,7 @@
 # Bottlepost
 
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=codeByFrank_bottlepost&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=codeByFrank_bottlepost)
+
 **Write now, read on the opening date.**
 
 Bottlepost is a time capsule for small groups: friends write messages and goals into a bottle, and nobody can read them before the opening date, not even the authors. Capstone project of the bootcamp "Java Development with AI" (neuefische), built with Java, Spring Boot, PostgreSQL and React.
