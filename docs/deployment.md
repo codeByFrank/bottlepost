@@ -59,6 +59,25 @@ Environment variables on Render:
 
 Locally, Docker Compose starts PostgreSQL from `backend/compose.yaml` on port 5433 when the backend starts. Tests start their own PostgreSQL with Testcontainers. Both need Docker running.
 
+## Login with GitHub
+
+Two OAuth apps on GitHub (Settings → Developer settings → OAuth Apps), because each has its own callback URL:
+
+| App | Callback URL | Used by |
+|---|---|---|
+| Bottlepost local | `http://localhost:5173/login/oauth2/code/github` | local development |
+| Bottlepost | `https://bottlepost.onrender.com/login/oauth2/code/github` | Render |
+
+Environment variables on Render:
+
+| Variable | Value |
+|---|---|
+| `GITHUB_CLIENT_ID` | client ID of the app "Bottlepost" |
+| `GITHUB_CLIENT_SECRET` | client secret of the app "Bottlepost" |
+| `SESSION_COOKIE_SECURE` | `true`, so the session cookie is only sent over HTTPS |
+
+Sessions are kept in memory: a restart or a new deployment logs everybody out.
+
 ## When a token expires
 
 If the Docker Hub token expires, the deploy workflow fails at the login step. Create a new token on Docker Hub and replace the secret `DOCKERHUB_TOKEN`.

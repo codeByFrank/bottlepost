@@ -26,6 +26,8 @@ Bottlepost is a time capsule for small groups: friends write messages and goals 
 
 Backend (needs Java 25 and Docker running), in the folder `backend`. A local PostgreSQL starts automatically with Docker Compose:
 
+The backend needs a GitHub OAuth app for login (callback `http://localhost:5173/login/oauth2/code/github`). Set its values as the environment variables `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, in IntelliJ in the run configuration. The run configuration's working directory must be `backend`.
+
 ```bash
 ./mvnw spring-boot:run   # starts on http://localhost:8080
 ./mvnw verify            # builds and runs all tests

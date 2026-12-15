@@ -53,6 +53,7 @@ Frontend, in `frontend/`:
 - Secrets come from environment variables; locally from a `.env` file that is listed in `.gitignore`.
 - Never print secrets in logs or command output.
 - Use invented data only in code, tests and screenshots.
+- Login is GitHub OAuth2 with a server-side session; `/api/health` is public, every other `/api` path requires login. Keep CSRF protection on.
 
 ## Working with me
 
