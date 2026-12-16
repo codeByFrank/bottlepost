@@ -1,0 +1,49 @@
+package com.codebyfrank.bottlepost.service;
+
+import com.codebyfrank.bottlepost.dto.BottleResponse;
+import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
+import com.codebyfrank.bottlepost.exception.InvalidFieldException;
+import com.codebyfrank.bottlepost.model.AppUser;
+import com.codebyfrank.bottlepost.model.Bottle;
+import com.codebyfrank.bottlepost.model.BottleState;
+import com.codebyfrank.bottlepost.model.Entry;
+import com.codebyfrank.bottlepost.model.Round;
+import com.codebyfrank.bottlepost.repository.AppUserRepository;
+import com.codebyfrank.bottlepost.repository.BottleRepository;
+import com.codebyfrank.bottlepost.repository.EntryRepository;
+import com.codebyfrank.bottlepost.repository.RoundRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Clock;
+import java.time.Instant;
+
+@Service
+@RequiredArgsConstructor
+public class BottleService {
+
+    private final AppUserRepository appUserRepository;
+    private final BottleRepository bottleRepository;
+    private final RoundRepository roundRepository;
+    private final EntryRepository entryRepository;
+    private final Clock clock;
+
+    @Transactional
+    public BottleResponse create(String githubId, CreateBottleRequest request) {
+        AppUser creator = appUserRepository.findByGithubId(githubId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        Instant now = Instant.now(clock);
+        if (!request.opensAt().isAfter(now)) {
+            throw new InvalidFieldException("opensAt", "The opening date must be in the future.");
+        }
+
+        Bottle bottle = bottleRepository.save(new Bottle(request.title().strip(), creator, now));
+        Round round = roundRepository.save(new Round(bottle, 1, now, request.opensAt()));
+        entryRepository.save(new Entry(round, creator, request.text(), now));
+
+        return new BottleResponse(bottle.getId(), bottle.getTitle(), round.getOpensAt(), BottleState.SEALED);
+    }
+}

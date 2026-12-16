@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getErrorMessage } from './api/client'
 import { getMe, LOGIN_URL, logout, type Me } from './api/auth'
+import NewBottleForm from './components/NewBottleForm'
 
 type State =
     | { kind: 'loading' }
@@ -33,10 +34,13 @@ export default function App() {
             {state.kind === 'loading' && <p>Loading …</p>}
             {state.kind === 'loggedOut' && <a href={LOGIN_URL}>Log in with GitHub</a>}
             {state.kind === 'loggedIn' && (
-                <p>
-                    <span>Logged in as {state.me.displayName}. </span>
-                    <button type="button" onClick={() => void handleLogout()}>Log out</button>
-                </p>
+                <>
+                    <p>
+                        <span>Logged in as {state.me.displayName}. </span>
+                        <button type="button" onClick={() => void handleLogout()}>Log out</button>
+                    </p>
+                    <NewBottleForm />
+                </>
             )}
             {state.kind === 'error' && <p role="alert">{state.message}</p>}
         </main>
