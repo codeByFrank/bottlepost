@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getErrorMessage } from './api/client'
 import { getMe, LOGIN_URL, logout, type Me } from './api/auth'
 import NewBottleForm from './components/NewBottleForm'
+import BottleList from './components/BottleList'
 
 type State =
     | { kind: 'loading' }
@@ -11,6 +12,7 @@ type State =
 
 export default function App() {
     const [state, setState] = useState<State>({ kind: 'loading' })
+    const [refreshKey, setRefreshKey] = useState(0)
 
     useEffect(() => {
         void getMe()
@@ -39,7 +41,8 @@ export default function App() {
                         <span>Logged in as {state.me.displayName}. </span>
                         <button type="button" onClick={() => void handleLogout()}>Log out</button>
                     </p>
-                    <NewBottleForm />
+                    <NewBottleForm onCreated={() => setRefreshKey((key) => key + 1)} />
+                    <BottleList key={refreshKey} />
                 </>
             )}
             {state.kind === 'error' && <p role="alert">{state.message}</p>}

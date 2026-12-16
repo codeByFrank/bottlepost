@@ -5,7 +5,6 @@ import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
 import com.codebyfrank.bottlepost.model.AppUser;
 import com.codebyfrank.bottlepost.model.Bottle;
-import com.codebyfrank.bottlepost.model.BottleState;
 import com.codebyfrank.bottlepost.model.Entry;
 import com.codebyfrank.bottlepost.model.Round;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
@@ -20,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +44,19 @@ public class BottleService {
         Round round = roundRepository.save(new Round(bottle, 1, now, request.opensAt()));
         entryRepository.save(new Entry(round, creator, request.text(), now));
 
-        return new BottleResponse(bottle.getId(), bottle.getTitle(), round.getOpensAt(), BottleState.SEALED);
+        return toResponse(round, now);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BottleResponse> listMine(String githubId) {
+        Instant now = Instant.now(clock);
+        return roundRepository.findFirstRoundsOfCreator(githubId).stream()
+                .map(round -> toResponse(round, now))
+                .toList();
+    }
+
+    private static BottleResponse toResponse(Round round, Instant now) {
+        Bottle bottle = round.getBottle();
+        return new BottleResponse(bottle.getId(), bottle.getTitle(), round.getOpensAt(), round.stateAt(now));
     }
 }

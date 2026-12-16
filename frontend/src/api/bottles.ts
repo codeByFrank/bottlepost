@@ -19,3 +19,8 @@ export async function createBottle(request: CreateBottleRequest): Promise<Bottle
     const response = await api.post<Bottle>('/bottles', request)
     return response.data
 }
+
+export async function getMyBottles(): Promise<Bottle[]> {
+    const response = await api.get<Bottle[]>('/bottles')
+    return response.data
+}

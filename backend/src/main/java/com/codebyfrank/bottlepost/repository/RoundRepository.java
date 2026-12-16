@@ -2,8 +2,19 @@ package com.codebyfrank.bottlepost.repository;
 
 import com.codebyfrank.bottlepost.model.Round;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface RoundRepository extends JpaRepository<Round, UUID> {
+
+    @Query("""
+            SELECT r FROM Round r
+            JOIN FETCH r.bottle b
+            WHERE b.creator.githubId = :githubId AND r.number = 1
+            ORDER BY r.opensAt
+            """)
+    List<Round> findFirstRoundsOfCreator(@Param("githubId") String githubId);
 }
