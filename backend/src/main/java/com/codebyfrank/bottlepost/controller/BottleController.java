@@ -8,11 +8,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/bottles")
@@ -20,6 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class BottleController {
 
     private final BottleService bottleService;
+
+    @GetMapping
+    public List<BottleResponse> listMine(@AuthenticationPrincipal OAuth2User user) {
+        return bottleService.listMine(user.getName());
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

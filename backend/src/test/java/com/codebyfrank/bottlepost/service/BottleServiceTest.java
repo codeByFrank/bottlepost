@@ -3,10 +3,7 @@ package com.codebyfrank.bottlepost.service;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
-import com.codebyfrank.bottlepost.model.AppUser;
-import com.codebyfrank.bottlepost.model.BottleState;
-import com.codebyfrank.bottlepost.model.Entry;
-import com.codebyfrank.bottlepost.model.Round;
+import com.codebyfrank.bottlepost.model.*;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
 import com.codebyfrank.bottlepost.repository.BottleRepository;
 import com.codebyfrank.bottlepost.repository.EntryRepository;
@@ -18,6 +15,7 @@ import org.mockito.ArgumentCaptor;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -78,5 +76,20 @@ class BottleServiceTest {
                 .isInstanceOf(InvalidFieldException.class)
                 .hasMessageContaining("future");
         verify(bottleRepository, never()).save(any());
+    }
+
+    @Test
+    void listMine_computesTheStateOfEachBottleWithTheClock() {
+        Bottle past = new Bottle("Last year", MIRA, NOW.minusSeconds(400 * 86400L));
+        Bottle future = new Bottle("Next year", MIRA, NOW);
+        when(roundRepository.findFirstRoundsOfCreator("1001")).thenReturn(List.of(
+                new Round(past, 1, NOW.minusSeconds(400 * 86400L), NOW.minusSeconds(1)),
+                new Round(future, 1, NOW, NOW.plusSeconds(365 * 86400L))));
+
+        List<BottleResponse> bottles = service.listMine("1001");
+
+        assertThat(bottles).extracting(BottleResponse::title).containsExactly("Last year", "Next year");
+        assertThat(bottles).extracting(BottleResponse::state)
+                .containsExactly(BottleState.OPENED, BottleState.SEALED);
     }
 }
