@@ -44,7 +44,10 @@ stateDiagram-v2
   [*] --> WRITING: bottle created
   WRITING --> SEALED: now >= writingEndsAt
   SEALED --> OPENED: now >= opensAt
+  OPENED --> [*]: thrown back, the next round starts in WRITING
 ```
+
+- A bottle's state is the state of its current round, the round with the highest number.
 
 - The creator chooses a writing period of 1 day or 1 to 4 weeks (S4); `writingEndsAt` is the moment of saving plus this period.
 - During `WRITING` the author can read and change their own entry; after that nobody can change it.
@@ -93,7 +96,8 @@ erDiagram
   }
 ```
 
-- A bottle has one or more rounds; the first version creates exactly one.
+- A bottle has one or more rounds. Creating a bottle creates round 1; throwing it back (S10) adds the next round with a new writing period and opening date. Members and the invite code belong to the bottle and stay; every member writes a new entry per round.
+- A member reads an earlier round only if they joined before it was sealed, and only while it is opened: someone who joins in round 2 does not read round 1.
 - The text of the first version is an entry written by the creator in round 1.
 - The user table is called `app_user`, because `user` is a reserved word in PostgreSQL.
 - Members and invitations (S1) have their own tables `bottle_member` and `invitation` (migration `V2`); the existing tables stay as they are. The creator is the first member. An invite code is 32 random hex characters from `UUID.randomUUID()` (122 random bits).
@@ -109,9 +113,10 @@ erDiagram
 | `GET /oauth2/authorization/github` | Start the GitHub login |
 | `POST /logout` | End the session |
 | `GET /api/me` | The logged-in user |
-| `GET /api/bottles` | Bottles I am a member of, with title, writing end, opening date and state, without text |
+| `GET /api/bottles` | Bottles I am a member of, with title, round number, writing end, opening date and state of the current round, without text |
 | `POST /api/bottles` | Create a bottle (title, text, optional goals, writing period, opening date after the writing period) |
-| `GET /api/bottles/{id}` | One bottle with its members and who has already written; the own text while `WRITING` and when `OPENED`, never while `SEALED`; never another member's text before the opening date; from the opening date all entries with their authors; always the server's current time (`serverTime`), so the countdown also matches in demo mode |
+| `GET /api/bottles/{id}` | One bottle with its members and who has already written; the own text while `WRITING` and when `OPENED`, never while `SEALED`; never another member's text before the opening date; from the opening date all entries with their authors; always the server's current time (`serverTime`), so the countdown also matches in demo mode; all of this for the current round (`round`), plus the earlier rounds the user may read (`earlierRounds`) with their entries |
+| `POST /api/bottles/{id}/rounds` | Throw an opened bottle back (S10) with `{ writingPeriod, opensAt }`: starts the next round; only the creator (otherwise `404`); only when the current round is `OPENED` (otherwise `409`); the opening date must be after the new writing period (`400`) |
 | `PUT /api/bottles/{id}/entry` | Write or change the own entry, for every member; only while `WRITING`, otherwise `409`; an optional `goals` list replaces the own goals (missing: unchanged, empty: removed) |
 | `PUT /api/bottles/{id}/entry/goals/{position}` | Mark one of the own goals with `{ reached }`; only when `OPENED`, otherwise `409`; an unknown position gives `404` |
 | `GET /api/demo`, `POST /api/demo/forward`, `POST /api/demo/reset` | Demo mode only (S3): show, move forward (`ONE_DAY`, `ONE_WEEK`) or reset the clock; `404` when demo mode is off |

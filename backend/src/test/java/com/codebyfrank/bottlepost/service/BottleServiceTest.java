@@ -6,6 +6,7 @@ import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
 import com.codebyfrank.bottlepost.dto.EntryResponse;
 import com.codebyfrank.bottlepost.dto.GoalResponse;
 import com.codebyfrank.bottlepost.dto.MemberResponse;
+import com.codebyfrank.bottlepost.dto.RoundResponse;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
 import com.codebyfrank.bottlepost.model.*;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
@@ -17,6 +18,7 @@ import com.codebyfrank.bottlepost.repository.RoundRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -33,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -60,6 +63,7 @@ class BottleServiceTest {
         when(bottleRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(roundRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(entryRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(roundRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -117,7 +121,7 @@ class BottleServiceTest {
     void listMine_computesTheStateOfEachBottleWithTheClock() {
         Bottle past = new Bottle("Last year", MIRA, NOW.minusSeconds(400 * 86400L));
         Bottle future = new Bottle("Next year", MIRA, NOW);
-        when(roundRepository.findFirstRoundsOfMember("1001")).thenReturn(List.of(
+        when(roundRepository.findCurrentRoundsOfMember("1001")).thenReturn(List.of(
                 new Round(past, 1, NOW.minusSeconds(400 * 86400L), NOW.minusSeconds(1)),
                 new Round(future, 1, NOW, NOW.plusSeconds(365 * 86400L))));
 
@@ -181,7 +185,7 @@ class BottleServiceTest {
     @Test
     void get_bottleThatIsNotOwnOrDoesNotExist_isNotFound() {
         UUID bottleId = UUID.randomUUID();
-        when(roundRepository.findFirstRoundOfMemberBottle(bottleId, "1001")).thenReturn(Optional.empty());
+        when(roundRepository.findCurrentRoundOfMemberBottle(bottleId, "1001")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.get("1001", bottleId))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -205,7 +209,7 @@ class BottleServiceTest {
         AppUser lea = new AppUser("2002", "Lea Example", NOW);
         Bottle bottle = new Bottle("Team bottle", MIRA, NOW.minusSeconds(86400));
         Round round = new Round(bottle, 1, NOW.plusSeconds(1), NOW.plusSeconds(86400));
-        when(roundRepository.findFirstRoundOfMemberBottle(bottle.getId(), "2002")).thenReturn(Optional.of(round));
+        when(roundRepository.findCurrentRoundOfMemberBottle(bottle.getId(), "2002")).thenReturn(Optional.of(round));
         when(entryRepository.findByRoundAndAuthor_GithubId(round, "2002")).thenReturn(Optional.empty());
 
         BottleDetailResponse response = service.get(lea.getGithubId(), bottle.getId());
@@ -273,7 +277,7 @@ class BottleServiceTest {
     @Test
     void updateEntry_asNonMember_isNotFound() {
         UUID bottleId = UUID.randomUUID();
-        when(roundRepository.findFirstRoundOfMemberBottle(bottleId, "1001")).thenReturn(Optional.empty());
+        when(roundRepository.findCurrentRoundOfMemberBottle(bottleId, "1001")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.updateEntry("1001", bottleId, "Hello", null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -404,11 +408,141 @@ class BottleServiceTest {
     @Test
     void markGoal_asNonMember_isNotFound() {
         UUID bottleId = UUID.randomUUID();
-        when(roundRepository.findFirstRoundOfMemberBottle(bottleId, "1001")).thenReturn(Optional.empty());
+        when(roundRepository.findCurrentRoundOfMemberBottle(bottleId, "1001")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.markGoal("1001", bottleId, 1, true))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void throwBack_afterOpening_startsTheNextRound() {
+        Round first = ownRoundOpeningAt(NOW);
+        Instant opensAt = Instant.parse("2030-01-01T00:00:00Z");
+
+        BottleDetailResponse response = service.throwBack("1001", first.getBottle().getId(), WritingPeriod.ONE_WEEK,
+                opensAt);
+
+        ArgumentCaptor<Round> next = ArgumentCaptor.forClass(Round.class);
+        verify(roundRepository).saveAndFlush(next.capture());
+        assertThat(next.getValue().getNumber()).isEqualTo(2);
+        assertThat(next.getValue().getBottle()).isSameAs(first.getBottle());
+        assertThat(next.getValue().getWritingEndsAt()).isEqualTo(NOW.plus(Duration.ofDays(7)));
+        assertThat(next.getValue().getOpensAt()).isEqualTo(opensAt);
+        assertThat(response.round()).isEqualTo(2);
+        assertThat(response.state()).isEqualTo(BottleState.WRITING);
+        assertThat(response.text()).isNull();
+        assertThat(response.entries()).isNull();
+    }
+
+    @Test
+    void throwBack_oneSecondBeforeOpening_isAConflict() {
+        Round round = ownRoundOpeningAt(NOW.plusSeconds(1));
+        UUID bottleId = round.getBottle().getId();
+        Instant opensAt = Instant.parse("2030-01-01T00:00:00Z");
+
+        assertThatThrownBy(() -> service.throwBack("1001", bottleId, WritingPeriod.ONE_DAY, opensAt))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        verify(roundRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void throwBack_withOpeningDateAtTheEndOfTheNewWritingPeriod_isRejected() {
+        Round round = ownRoundOpeningAt(NOW);
+        UUID bottleId = round.getBottle().getId();
+        Instant opensAt = NOW.plus(Duration.ofDays(1));
+
+        assertThatThrownBy(() -> service.throwBack("1001", bottleId, WritingPeriod.ONE_DAY, opensAt))
+                .isInstanceOf(InvalidFieldException.class)
+                .hasMessageContaining("after the end of the writing period");
+        verify(roundRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void throwBack_byAMemberWhoIsNotTheCreator_isNotFound() {
+        UUID bottleId = UUID.randomUUID();
+        Instant opensAt = Instant.parse("2030-01-01T00:00:00Z");
+        when(roundRepository.findCurrentRoundOfOwnBottle(bottleId, "2002")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.throwBack("2002", bottleId, WritingPeriod.ONE_DAY, opensAt))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void throwBack_twiceAtTheSameMoment_isAConflictForTheSecond() {
+        Round round = ownRoundOpeningAt(NOW);
+        UUID bottleId = round.getBottle().getId();
+        Instant opensAt = Instant.parse("2030-01-01T00:00:00Z");
+        when(roundRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("round number"));
+
+        assertThatThrownBy(() -> service.throwBack("1001", bottleId, WritingPeriod.ONE_DAY, opensAt))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void get_inTheSecondRound_showsTheEarlierRoundToAMemberOfIt() {
+        Bottle bottle = new Bottle("Every year", MIRA, NOW.minusSeconds(30 * 86400L));
+        Round first = new Round(bottle, 1, NOW.minusSeconds(20 * 86400L), NOW.minusSeconds(10 * 86400L));
+        Round second = new Round(bottle, 2, NOW.plusSeconds(86400), NOW.plusSeconds(30 * 86400L));
+        currentRound(second, NOW.minusSeconds(30 * 86400L));
+        when(roundRepository.findByBottleAndNumberLessThanOrderByNumber(bottle, 2)).thenReturn(List.of(first));
+        when(entryRepository.findWithAuthorByRound(first)).thenReturn(List.of(
+                new Entry(first, MIRA, "Round one words", NOW.minusSeconds(25 * 86400L))));
+
+        BottleDetailResponse response = service.get("1001", bottle.getId());
+
+        assertThat(response.round()).isEqualTo(2);
+        assertThat(response.state()).isEqualTo(BottleState.WRITING);
+        assertThat(response.earlierRounds()).containsExactly(new RoundResponse(1, first.getWritingEndsAt(),
+                first.getOpensAt(), List.of(new EntryResponse("Mira Example", true, "Round one words", List.of()))));
+    }
+
+    @Test
+    void get_inTheSecondRound_hidesTheEarlierRoundFromSomeoneWhoJoinedAfterItWasSealed() {
+        Bottle bottle = new Bottle("Every year", MIRA, NOW.minusSeconds(30 * 86400L));
+        Round first = new Round(bottle, 1, NOW.minusSeconds(20 * 86400L), NOW.minusSeconds(10 * 86400L));
+        Round second = new Round(bottle, 2, NOW.plusSeconds(86400), NOW.plusSeconds(30 * 86400L));
+        currentRound(second, first.getWritingEndsAt());
+        when(roundRepository.findByBottleAndNumberLessThanOrderByNumber(bottle, 2)).thenReturn(List.of(first));
+
+        BottleDetailResponse response = service.get("1001", bottle.getId());
+
+        assertThat(response.earlierRounds()).isEmpty();
+        verify(entryRepository, never()).findWithAuthorByRound(first);
+    }
+
+    @Test
+    void get_hidesAnEarlierRoundThatIsNotOpenedAtTheTimeOfTheClock() {
+        // Possible in demo mode: the clock is reset to before the opening of a round that was thrown back.
+        Bottle bottle = new Bottle("Every year", MIRA, NOW.minusSeconds(30 * 86400L));
+        Round first = new Round(bottle, 1, NOW.minusSeconds(20 * 86400L), NOW.plusSeconds(86400));
+        Round second = new Round(bottle, 2, NOW.plusSeconds(2 * 86400L), NOW.plusSeconds(30 * 86400L));
+        currentRound(second, NOW.minusSeconds(30 * 86400L));
+        when(roundRepository.findByBottleAndNumberLessThanOrderByNumber(bottle, 2)).thenReturn(List.of(first));
+
+        BottleDetailResponse response = service.get("1001", bottle.getId());
+
+        assertThat(response.earlierRounds()).isEmpty();
+        verify(entryRepository, never()).findWithAuthorByRound(first);
+    }
+
+    @Test
+    void get_inTheFirstRound_hasNoEarlierRounds() {
+        Round round = ownRoundOpeningAt(NOW);
+
+        assertThat(service.get("1001", round.getBottle().getId()).earlierRounds()).isEmpty();
+        verify(roundRepository, never()).findByBottleAndNumberLessThanOrderByNumber(any(), anyInt());
+    }
+
+    /** Makes {@code round} the current round of a bottle that Mira joined at {@code joinedAt}. */
+    private void currentRound(Round round, Instant joinedAt) {
+        Bottle bottle = round.getBottle();
+        when(roundRepository.findCurrentRoundOfMemberBottle(bottle.getId(), "1001")).thenReturn(Optional.of(round));
+        when(bottleMemberRepository.findWithUserByBottle(bottle))
+                .thenReturn(List.of(new BottleMember(bottle, MIRA, joinedAt)));
     }
 
     private Entry ownEntry(Round round) {
@@ -422,8 +556,8 @@ class BottleServiceTest {
     private Round ownRound(Instant writingEndsAt, Instant opensAt) {
         Bottle bottle = new Bottle("Letter to myself", MIRA, NOW.minusSeconds(2 * 86400L));
         Round round = new Round(bottle, 1, writingEndsAt, opensAt);
-        when(roundRepository.findFirstRoundOfOwnBottle(bottle.getId(), "1001")).thenReturn(Optional.of(round));
-        when(roundRepository.findFirstRoundOfMemberBottle(bottle.getId(), "1001")).thenReturn(Optional.of(round));
+        when(roundRepository.findCurrentRoundOfOwnBottle(bottle.getId(), "1001")).thenReturn(Optional.of(round));
+        when(roundRepository.findCurrentRoundOfMemberBottle(bottle.getId(), "1001")).thenReturn(Optional.of(round));
         when(entryRepository.findByRoundAndAuthor_GithubId(round, "1001"))
                 .thenReturn(Optional.of(new Entry(round, MIRA, "Dear future us", NOW.minusSeconds(86400))));
         return round;

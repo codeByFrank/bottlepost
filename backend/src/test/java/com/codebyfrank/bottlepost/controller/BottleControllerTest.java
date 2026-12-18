@@ -574,6 +574,161 @@ class BottleControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void throwBack_startsANewRound_whereEveryMemberWritesAgain_andTheFirstRoundStaysReadable() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Every year", "2025-06-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2024-02-01T10:00:00Z")));
+
+        mockMvc.perform(post("/api/bottles/{id}/rounds", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"writingPeriod": "ONE_WEEK", "opensAt": "2099-01-01T00:00:00Z"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.round").value(2))
+                .andExpect(jsonPath("$.state").value("WRITING"))
+                .andExpect(jsonPath("$.opensAt").value("2099-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.text").doesNotExist())
+                .andExpect(jsonPath("$.entries").doesNotExist())
+                .andExpect(jsonPath("$.members[0].hasWritten").value(false))
+                .andExpect(jsonPath("$.earlierRounds[0].number").value(1))
+                .andExpect(jsonPath("$.earlierRounds[0].entries[0].text").value("Secret text of Every year"));
+
+        mockMvc.perform(get("/api/bottles").with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(jsonPath("$[0].round").value(2))
+                .andExpect(jsonPath("$[0].state").value("WRITING"));
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Lea in round two"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("Lea in round two"))
+                .andExpect(jsonPath("$.members[1].hasWritten").value(true));
+
+        String miraView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(jsonPath("$.round").value(2))
+                .andExpect(jsonPath("$.text").doesNotExist())
+                .andExpect(jsonPath("$.earlierRounds[0].entries[0].mine").value(true))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(miraView).doesNotContain("Lea in round two");
+        assertThat(entryRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void someoneWhoJoinsInTheSecondRound_doesNotReadTheFirst() throws Exception {
+        appUserRepository.save(new AppUser("3003", "Tom Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Every year", "2025-06-01T00:00:00Z");
+        throwBack(bottle);
+        String code = invitationRepository.findAll().getFirst().getCode();
+
+        mockMvc.perform(post("/api/invites").with(oauth2Login().oauth2User(user("3003"))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\": \"" + code + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.round").value(2))
+                .andExpect(jsonPath("$.state").value("WRITING"));
+
+        String tomView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("3003"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.round").value(2))
+                .andExpect(jsonPath("$.earlierRounds.length()").value(0))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(tomView).doesNotContain("Secret text of Every year");
+    }
+
+    @Test
+    void throwBack_beforeOpening_returns409() throws Exception {
+        Bottle bottle = saveBottle(mira, "Sealed", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(throwBackRequest(bottle, GITHUB_ID, """
+                        {"writingPeriod": "ONE_WEEK", "opensAt": "2099-01-01T00:00:00Z"}
+                        """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("A bottle can only be thrown back once it is opened."));
+
+        assertThat(roundRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void throwBack_twice_returns409TheSecondTime_becauseTheNewRoundIsNotOpened() throws Exception {
+        Bottle bottle = saveBottle(mira, "Every year", "2025-06-01T00:00:00Z");
+        throwBack(bottle);
+
+        mockMvc.perform(throwBackRequest(bottle, GITHUB_ID, """
+                        {"writingPeriod": "ONE_WEEK", "opensAt": "2099-01-01T00:00:00Z"}
+                        """))
+                .andExpect(status().isConflict());
+
+        assertThat(roundRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void throwBack_byAMemberWhoIsNotTheCreator_returns404() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Every year", "2025-06-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2023-12-02T10:00:00Z")));
+
+        mockMvc.perform(throwBackRequest(bottle, "2002", """
+                        {"writingPeriod": "ONE_WEEK", "opensAt": "2099-01-01T00:00:00Z"}
+                        """))
+                .andExpect(status().isNotFound());
+
+        assertThat(roundRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void throwBack_withAnOpeningDateInThePast_returns400() throws Exception {
+        Bottle bottle = saveBottle(mira, "Every year", "2025-06-01T00:00:00Z");
+
+        mockMvc.perform(throwBackRequest(bottle, GITHUB_ID, """
+                        {"writingPeriod": "ONE_WEEK", "opensAt": "2020-01-01T00:00:00Z"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.opensAt").value("The opening date must be after the end of the writing period."));
+    }
+
+    @Test
+    void throwBack_withoutPeriodAndDate_returns400WithFieldErrors() throws Exception {
+        Bottle bottle = saveBottle(mira, "Every year", "2025-06-01T00:00:00Z");
+
+        mockMvc.perform(throwBackRequest(bottle, GITHUB_ID, "{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.writingPeriod").value("Please choose a writing period."))
+                .andExpect(jsonPath("$.errors.opensAt").value("Please choose an opening date."));
+    }
+
+    @Test
+    void throwBack_withoutLogin_returns401() throws Exception {
+        mockMvc.perform(post("/api/bottles/{id}/rounds", UUID.randomUUID()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"writingPeriod": "ONE_WEEK", "opensAt": "2099-01-01T00:00:00Z"}
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private void throwBack(Bottle bottle) throws Exception {
+        mockMvc.perform(throwBackRequest(bottle, GITHUB_ID, """
+                        {"writingPeriod": "ONE_WEEK", "opensAt": "2099-01-01T00:00:00Z"}
+                        """))
+                .andExpect(status().isCreated());
+    }
+
+    private static org.springframework.test.web.servlet.RequestBuilder throwBackRequest(Bottle bottle, String githubId,
+                                                                                         String body) {
+        return post("/api/bottles/{id}/rounds", bottle.getId())
+                .with(oauth2Login().oauth2User(user(githubId))).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
+    }
+
     /** Adds goals to the only entry in the database. */
     private void addGoals(String... texts) {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
@@ -583,7 +738,7 @@ class BottleControllerTest {
     }
 
     private Bottle saveBottle(AppUser creator, String title, String opensAt) {
-        return saveBottle(creator, title, "2024-01-01T00:00:00Z", opensAt);
+        return saveBottle(creator, title, "2024-06-01T00:00:00Z", opensAt);
     }
 
     private Bottle saveBottle(AppUser creator, String title, String writingEndsAt, String opensAt) {

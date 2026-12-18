@@ -4,6 +4,7 @@ import com.codebyfrank.bottlepost.dto.BottleDetailResponse;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
 import com.codebyfrank.bottlepost.dto.MarkGoalRequest;
+import com.codebyfrank.bottlepost.dto.ThrowBackRequest;
 import com.codebyfrank.bottlepost.dto.UpdateEntryRequest;
 import com.codebyfrank.bottlepost.service.BottleService;
 import jakarta.validation.Valid;
@@ -44,6 +45,13 @@ public class BottleController {
                                          @PathVariable int position,
                                          @Valid @RequestBody MarkGoalRequest request) {
         return bottleService.markGoal(user.getName(), id, position, request.reached());
+    }
+
+    @PostMapping("/{id}/rounds")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BottleDetailResponse throwBack(@AuthenticationPrincipal OAuth2User user, @PathVariable UUID id,
+                                          @Valid @RequestBody ThrowBackRequest request) {
+        return bottleService.throwBack(user.getName(), id, request.writingPeriod(), request.opensAt());
     }
 
     @PostMapping
