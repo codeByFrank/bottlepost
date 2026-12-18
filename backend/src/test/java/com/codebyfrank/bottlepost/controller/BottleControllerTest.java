@@ -1,6 +1,7 @@
 package com.codebyfrank.bottlepost.controller;
 
 import com.codebyfrank.bottlepost.TestcontainersConfiguration;
+import com.jayway.jsonpath.JsonPath;
 import com.codebyfrank.bottlepost.model.AppUser;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
 import com.codebyfrank.bottlepost.repository.BottleMemberRepository;
@@ -407,7 +408,7 @@ class BottleControllerTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        String id = body.replaceAll(".*\"id\":\"([0-9a-f-]+)\".*", "$1");
+        String id = JsonPath.read(body, "$.id");
 
         mockMvc.perform(get("/api/bottles/{id}", id).with(oauth2Login().oauth2User(gitHubUser())))
                 .andExpect(status().isOk())
