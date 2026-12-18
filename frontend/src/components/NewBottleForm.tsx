@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { createBottle, WRITING_PERIODS, type Bottle, type WritingPeriod } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
-import { formatDateTime } from '../format'
+import { formatDate, formatDateTime } from '../format'
 
 type NewBottleFormProps = {
     onCreated?: (bottle: Bottle) => void
@@ -14,6 +14,13 @@ function firstOpeningDay(writingPeriod: WritingPeriod): string {
     const month = String(date.getMonth() + 1).padStart(2, '0')
     const day = String(date.getDate()).padStart(2, '0')
     return `${date.getFullYear()}-${month}-${day}`
+}
+
+function sealingDay(writingPeriod: WritingPeriod): string {
+    const days = WRITING_PERIODS.find((period) => period.value === writingPeriod)?.days ?? 1
+    const date = new Date()
+    date.setDate(date.getDate() + days)
+    return formatDate(date.toISOString())
 }
 
 function startOfDayInBrowserTimeZone(date: string): string {
@@ -60,54 +67,81 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
     }
 
     return (
-        <form className="card" onSubmit={(event) => void handleSubmit(event)} noValidate>
-            <h2>New bottle</h2>
+        <form className="card new-bottle" onSubmit={(event) => void handleSubmit(event)} noValidate>
+            <header className="page-head">
+                <p className="eyebrow">New bottle</p>
+                <h2>Write now, read later</h2>
+            </header>
 
-            <p>
-                <label htmlFor="title">Title</label>
-                <input id="title" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} />
-                {fieldErrors.title && <span role="alert">{fieldErrors.title}</span>}
-            </p>
+            <div className="fields">
+                <div className="field">
+                    <label htmlFor="title">Title</label>
+                    <input
+                        id="title"
+                        value={title}
+                        maxLength={100}
+                        placeholder="e.g. Us four in four years"
+                        onChange={(event) => setTitle(event.target.value)}
+                    />
+                    {fieldErrors.title && <p role="alert">{fieldErrors.title}</p>}
+                </div>
 
-            <p>
-                <label htmlFor="text">Your message</label>
-                <textarea id="text" value={text} maxLength={5000} rows={6} onChange={(event) => setText(event.target.value)} />
-                {fieldErrors.text && <span role="alert">{fieldErrors.text}</span>}
-            </p>
+                <fieldset className="field">
+                    <legend>Open for writing</legend>
+                    <div className="chips">
+                        {WRITING_PERIODS.map((period) => (
+                            <label key={period.value} className="chip">
+                                <input
+                                    type="radio"
+                                    name="writingPeriod"
+                                    value={period.value}
+                                    checked={writingPeriod === period.value}
+                                    onChange={() => setWritingPeriod(period.value)}
+                                />
+                                <span>{period.label}</span>
+                            </label>
+                        ))}
+                    </div>
+                    <p className="help">
+                        Sealed on {sealingDay(writingPeriod)}. Until then everyone you invite can join and write.
+                    </p>
+                    {fieldErrors.writingPeriod && <p role="alert">{fieldErrors.writingPeriod}</p>}
+                </fieldset>
 
-            <p>
-                <label htmlFor="writingPeriod">Open for writing</label>
-                <select
-                    id="writingPeriod"
-                    value={writingPeriod}
-                    onChange={(event) => setWritingPeriod(event.target.value as WritingPeriod)}
-                >
-                    {WRITING_PERIODS.map((period) => (
-                        <option key={period.value} value={period.value}>{period.label}</option>
-                    ))}
-                </select>
-                {fieldErrors.writingPeriod && <span role="alert">{fieldErrors.writingPeriod}</span>}
-            </p>
+                <div className="field">
+                    <label htmlFor="openingDate">Opening date</label>
+                    <input
+                        id="openingDate"
+                        type="date"
+                        min={firstOpeningDay(writingPeriod)}
+                        value={openingDate}
+                        onChange={(event) => setOpeningDate(event.target.value)}
+                    />
+                    {fieldErrors.opensAt && <p role="alert">{fieldErrors.opensAt}</p>}
+                </div>
+            </div>
 
-            <p>
-                <label htmlFor="openingDate">Opening date</label>
-                <input
-                    id="openingDate"
-                    type="date"
-                    min={firstOpeningDay(writingPeriod)}
-                    value={openingDate}
-                    onChange={(event) => setOpeningDate(event.target.value)}
+            <div className="sheet">
+                <label htmlFor="text" className="sheet-label">Your entry</label>
+                <textarea
+                    id="text"
+                    className="entry"
+                    value={text}
+                    maxLength={5000}
+                    rows={7}
+                    placeholder="Dear future us, …"
+                    onChange={(event) => setText(event.target.value)}
                 />
-                {fieldErrors.opensAt && <span role="alert">{fieldErrors.opensAt}</span>}
-            </p>
+                {fieldErrors.text && <p role="alert">{fieldErrors.text}</p>}
+            </div>
 
-            <button type="submit" disabled={saving}>
-                {saving ? 'Sealing …' : 'Seal the bottle'}
+            <button type="submit" className="wide" disabled={saving}>
+                {saving ? 'Putting it in …' : 'Put my note in the bottle'}
             </button>
 
             {error && <p role="alert">{error}</p>}
             {created && (
-                <p role="status">
+                <p role="status" className="created">
                     “{created.title}” is open for writing until {formatDateTime(created.writingEndsAt)}.
                 </p>
             )}

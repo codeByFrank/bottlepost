@@ -32,24 +32,26 @@ export default function InviteLink({ bottleId }: Readonly<InviteLinkProps>) {
     }
 
     return (
-        <section aria-labelledby="invite">
+        <section className="invite" aria-labelledby="invite">
             <h3 id="invite">Invite others</h3>
             {state.kind === 'loading' && <p>Loading the invite link …</p>}
             {state.kind === 'error' && <p role="alert">{state.message}</p>}
             {state.kind === 'loaded' && (
                 <>
                     <p>Everyone who opens this link before the writing period ends can join and write.</p>
-                    <p>
-                        <label htmlFor="inviteUrl">Invite link</label>
+                    <label htmlFor="inviteUrl">Invite link</label>
+                    <div className="invite-row">
                         <input
                             id="inviteUrl"
                             readOnly
                             value={state.url}
                             onFocus={(event) => event.target.select()}
                         />
-                        <button type="button" onClick={() => void copy(state.url)}>Copy</button>
-                        {copied && <span role="status"> Copied.</span>}
-                    </p>
+                        <button type="button" onClick={() => void copy(state.url)}>
+                            {copied ? 'Copied' : 'Copy'}
+                        </button>
+                    </div>
+                    {copied && <p className="sr-only" role="status">Copied.</p>}
                 </>
             )}
         </section>

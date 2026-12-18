@@ -15,9 +15,16 @@
   --font-letter: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', P052, Georgia, serif;
   --font-ui: 'Avenir Next', Avenir, 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Helvetica, system-ui, sans-serif;
 
-  /* sea and sand */
+  /* sky, sea and sand */
+  --sky-top: #d3e2e0;
+  --sky-low: #f6eedd;
+  --on-sky: #0a2630;
+  --on-sky-soft: #3c5963;
+  --sea-deep: #0c3d4a;
   --on-sea: #fbf6ea;
   --on-sea-soft: #c5d9d8;
+  --on-sand: #0a2630;
+  --on-sand-soft: #3c5963;
   --sand-shade: #cbb384;
 
   /* paper and ink: paper stays paper in both themes */
@@ -40,6 +47,7 @@
   --on-accent: #0a2630;
   --accent-deep: #c4522d;
   --accent-on-surface: #b4431f;
+  --accent-on-paper: #b4431f;
   --glow: rgba(232, 112, 74, 0.55);
 
   /* glass of the bottle */
@@ -64,8 +72,15 @@
     --sea: #0c333e;
     --sand: #4b4232;
     --accent: #ee7f5b;
+    --sky-top: #061920;
+    --sky-low: #12353f;
+    --on-sky: #f4ebd6;
+    --on-sky-soft: #b5cbcb;
+    --sea-deep: #0a2c36;
     --on-sea: #f4ebd6;
     --on-sea-soft: #b5cbcb;
+    --on-sand: #f4e7cb;
+    --on-sand-soft: #cfc2a6;
     --sand-shade: #332d22;
     --paper: #efe5ce;
     --paper-line: #d6caaf;
@@ -79,6 +94,7 @@
     --hairline: rgba(244, 235, 214, 0.2);
     --accent-deep: #c9583a;
     --accent-on-surface: #ee7f5b;
+    --accent-on-paper: #a63c1b;
     --glow: rgba(238, 127, 91, 0.55);
     --glass: rgba(200, 228, 224, 0.3);
     --glass-lit: rgba(255, 226, 196, 0.62);
@@ -164,7 +180,7 @@ textarea {
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--on-surface-soft);
+  color: var(--soft, var(--on-surface-soft));
 }
 
 /* ---------- controls ---------- */
@@ -244,9 +260,27 @@ textarea {
   resize: vertical;
 }
 
-form > p,
-section > p {
-  margin-bottom: 14px;
+.card section > p {
+  margin-bottom: 10px;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--soft, var(--on-surface-soft));
+}
+
+.wide {
+  width: 100%;
 }
 
 /* ---------- layout ---------- */
@@ -328,6 +362,7 @@ section > p {
   background: var(--surface);
   color: var(--on-surface);
   --ring: var(--on-surface);
+  --soft: var(--on-surface-soft);
   box-shadow: 0 0 0 1px var(--hairline), 0 18px 36px -24px var(--shadow);
 }
 
@@ -554,4 +589,379 @@ section > p {
 
 .card section > h3 {
   margin-bottom: 8px;
+}
+
+/* ---------- page heads and back button ---------- */
+.back {
+  display: flex;
+  width: fit-content;
+  gap: 4px;
+  min-height: 40px;
+  margin: -6px 0 10px -8px;
+  padding: 0 14px 0 6px;
+  border: 0;
+  color: inherit;
+}
+
+.back:hover:not(:disabled) {
+  background: var(--hairline);
+}
+
+.page-head {
+  margin-bottom: 18px;
+}
+
+.page-head h2 {
+  margin-top: 4px;
+  font-size: 26px;
+}
+
+.page-head-centered {
+  text-align: center;
+}
+
+.page-line {
+  margin-top: 8px;
+  color: var(--soft);
+}
+
+/* ---------- new bottle form ---------- */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field [role='alert'],
+.sheet [role='alert'] {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.help {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 6px;
+}
+
+.chip {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+}
+
+.chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chip span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 1.5px solid var(--field-edge);
+  border-radius: 99px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chip input:checked + span {
+  border-color: var(--sea);
+  background: var(--sea);
+  color: var(--on-sea);
+}
+
+.chip input:focus-visible + span {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.new-bottle > button[type='submit'] {
+  margin-top: 4px;
+}
+
+.created {
+  margin-top: 12px;
+}
+
+/* ---------- the sheet of paper people write on ---------- */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block: 18px;
+  padding: 16px;
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  --ring: var(--ink);
+  --soft: var(--ink-soft);
+  box-shadow: 0 1px 0 var(--paper-line), 0 18px 26px -18px var(--shadow);
+  rotate: -0.4deg;
+}
+
+.sheet [role='alert'] {
+  color: var(--accent-on-paper);
+}
+
+.sheet-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.entry {
+  display: block;
+  min-height: 196px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 2px;
+  background: repeating-linear-gradient(transparent 0 27px, var(--paper-line) 27px 28px);
+  color: var(--ink);
+  font-family: var(--font-letter);
+  font-size: 16.5px;
+  line-height: 28px;
+  color-scheme: light;
+}
+
+.entry::placeholder {
+  color: var(--ink-soft);
+  font-style: italic;
+  opacity: 1;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.sheet button:not([type='submit']) {
+  color: var(--ink);
+}
+
+.sheet-hint {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* ---------- members ---------- */
+.member-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.member {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 6px 12px;
+  border: 1.5px dashed var(--hairline);
+  border-radius: 99px;
+  font-size: 14px;
+}
+
+.member-written {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.member-name {
+  font-weight: 700;
+}
+
+.member-state {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.you {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--sea);
+  color: var(--on-sea);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  vertical-align: 3px;
+}
+
+/* ---------- invite ---------- */
+.invite-row {
+  display: flex;
+  gap: 8px;
+}
+
+.invite-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.invite-row button {
+  flex: none;
+  min-height: 44px;
+}
+
+/* ---------- sealed: the bottle drifts on the sea ---------- */
+.bottle-page-sealed {
+  overflow: hidden;
+  padding: 0;
+  background: var(--sea-deep);
+  color: var(--on-sea);
+  --ring: var(--on-sea);
+  --soft: var(--on-sea-soft);
+  --hairline: rgba(251, 246, 234, 0.3);
+}
+
+.sealed-sky {
+  padding: 16px 20px 104px;
+  background: linear-gradient(var(--sky-top), var(--sky-low));
+  color: var(--on-sky);
+  --ring: var(--on-sky);
+  --soft: var(--on-sky-soft);
+  --hairline: rgba(10, 38, 48, 0.16);
+  text-align: center;
+}
+
+.sealed-sky h2 {
+  margin-top: 4px;
+  font-size: 26px;
+}
+
+.sealed-label {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.sealed-date {
+  font-family: var(--font-letter);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sealed-water {
+  position: relative;
+  padding: 72px 20px 24px;
+  text-align: center;
+}
+
+.sealed-wave {
+  position: absolute;
+  top: -29px;
+  left: 0;
+  width: 100%;
+  height: 30px;
+  fill: var(--sea-deep);
+}
+
+.sealed-bottle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 60px;
+  translate: -50% -66%;
+}
+
+.sealed-bottle .bottle-icon {
+  width: 100%;
+}
+
+.secret {
+  max-width: 300px;
+  margin-inline: auto;
+  font-family: var(--font-letter);
+  font-size: 21px;
+  font-style: italic;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.sealed-water .members {
+  text-align: left;
+}
+
+.sealed-water .you {
+  background: var(--on-sea);
+  color: var(--sea-deep);
+}
+
+/* ---------- opened: the bottle lies on the sand, the notes are out ---------- */
+.bottle-page-opened {
+  background: var(--sand);
+  color: var(--on-sand);
+  --ring: var(--on-sand);
+  --soft: var(--on-sand-soft);
+}
+
+.opened-bottle {
+  width: 52px;
+  margin: 0 auto 10px;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  padding: 18px;
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  --ring: var(--ink);
+  box-shadow: 0 1px 0 var(--paper-line), 0 16px 24px -16px var(--shadow);
+  rotate: var(--tilt, 0deg);
+}
+
+.note h4 {
+  margin: 0;
+  font-family: var(--font-letter);
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.note-text {
+  margin-top: 10px;
+  font-family: var(--font-letter);
+  font-size: 16.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

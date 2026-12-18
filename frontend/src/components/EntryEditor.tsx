@@ -1,14 +1,16 @@
 import { useState, type SubmitEvent } from 'react'
 import { updateEntry, type BottleDetail } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
+import { formatDateTime } from '../format'
 
 type EntryEditorProps = {
     bottleId: string
     initialText: string
+    sealsAt: string
     onSaved: (bottle: BottleDetail) => void
 }
 
-export default function EntryEditor({ bottleId, initialText, onSaved }: Readonly<EntryEditorProps>) {
+export default function EntryEditor({ bottleId, initialText, sealsAt, onSaved }: Readonly<EntryEditorProps>) {
     const [text, setText] = useState(initialText)
     const [saving, setSaving] = useState(false)
     const [fieldError, setFieldError] = useState<string | null>(null)
@@ -38,26 +40,29 @@ export default function EntryEditor({ bottleId, initialText, onSaved }: Readonly
     }
 
     return (
-        <form onSubmit={(event) => void handleSubmit(event)} noValidate>
-            <p>
-                <label htmlFor="entryText">Your message</label>
-                <textarea
-                    id="entryText"
-                    value={text}
-                    maxLength={5000}
-                    rows={6}
-                    onChange={(event) => {
-                        setText(event.target.value)
-                        setSaved(false)
-                    }}
-                />
-                {fieldError && <span role="alert">{fieldError}</span>}
-            </p>
-            <button type="submit" disabled={saving}>
-                {saving ? 'Saving …' : 'Save my message'}
-            </button>
+        <form className="sheet" onSubmit={(event) => void handleSubmit(event)} noValidate>
+            <label htmlFor="entryText" className="sheet-label">Your entry</label>
+            <textarea
+                id="entryText"
+                className="entry"
+                value={text}
+                maxLength={5000}
+                rows={7}
+                placeholder="Dear future us, …"
+                onChange={(event) => {
+                    setText(event.target.value)
+                    setSaved(false)
+                }}
+            />
+            {fieldError && <p role="alert">{fieldError}</p>}
+            <div className="sheet-actions">
+                <button type="submit" disabled={saving}>
+                    {saving ? 'Saving …' : initialText ? 'Save my note' : 'Put my note in the bottle'}
+                </button>
+                {saved && <span role="status">Saved.</span>}
+            </div>
             {error && <p role="alert">{error}</p>}
-            {saved && <p role="status">Saved.</p>}
+            <p className="sheet-hint">You can change your entry until {formatDateTime(sealsAt)}.</p>
         </form>
     )
 }
