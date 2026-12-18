@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from 'react'
 import { createBottle, WRITING_PERIODS, type Bottle, type WritingPeriod } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
+import WritingPrompt from './WritingPrompt'
 
 type NewBottleFormProps = {
     onCreated?: (bottle: Bottle) => void
@@ -122,6 +123,7 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
             </div>
 
             <div className="sheet">
+                <WritingPrompt />
                 <label htmlFor="text" className="sheet-label">Your entry</label>
                 <textarea
                     id="text"

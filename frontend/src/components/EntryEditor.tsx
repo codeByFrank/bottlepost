@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from 'react'
 import { updateEntry, type BottleDetail } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
 import { formatDateTime } from '../format'
+import WritingPrompt from './WritingPrompt'
 
 type EntryEditorProps = {
     bottleId: string
@@ -41,6 +42,7 @@ export default function EntryEditor({ bottleId, initialText, sealsAt, onSaved }:
 
     return (
         <form className="sheet" onSubmit={(event) => void handleSubmit(event)} noValidate>
+            <WritingPrompt />
             <label htmlFor="entryText" className="sheet-label">Your entry</label>
             <textarea
                 id="entryText"
