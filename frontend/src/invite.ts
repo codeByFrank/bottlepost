@@ -6,8 +6,13 @@ const STORAGE_KEY = 'bottlepost.pendingInvite'
 // is ignored, so that only a well-formed code is ever stored or sent to the server.
 const CODE_PATTERN = /^[0-9a-f]{32}$/
 
-export function isInviteCode(value: string | null): value is string {
-    return value !== null && CODE_PATTERN.test(value)
+// Returns the code built only from hex digits, or null if the value is not exactly a valid code.
+function cleanInviteCode(value: string | null): string | null {
+    if (value === null) {
+        return null
+    }
+    const cleaned = value.replace(/[^0-9a-f]/g, '')
+    return cleaned === value && CODE_PATTERN.test(cleaned) ? cleaned : null
 }
 
 export function inviteUrl(code: string): string {
@@ -20,8 +25,9 @@ export function rememberInviteFromUrl(): void {
         return
     }
     try {
-        if (isInviteCode(code)) {
-            sessionStorage.setItem(STORAGE_KEY, code)
+        const cleaned = cleanInviteCode(code)
+        if (cleaned !== null) {
+            sessionStorage.setItem(STORAGE_KEY, cleaned)
         }
     } catch {
         // Storage can be blocked; then the person simply opens the link again after logging in.
@@ -33,7 +39,7 @@ export function takePendingInvite(): string | null {
     try {
         const code = sessionStorage.getItem(STORAGE_KEY)
         sessionStorage.removeItem(STORAGE_KEY)
-        return isInviteCode(code) ? code : null
+        return cleanInviteCode(code)
     } catch {
         return null
     }
@@ -41,7 +47,7 @@ export function takePendingInvite(): string | null {
 
 export function hasPendingInvite(): boolean {
     try {
-        return isInviteCode(sessionStorage.getItem(STORAGE_KEY))
+        return cleanInviteCode(sessionStorage.getItem(STORAGE_KEY)) !== null
     } catch {
         return false
     }

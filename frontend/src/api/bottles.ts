@@ -1,5 +1,17 @@
 import { api } from './client'
 
+// Bottle ids are UUIDs. Only an id that consists of hex digits and hyphens and has the UUID shape
+// is put into a request path, so a broken or manipulated id can never point at another endpoint.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+function bottlePath(id: string): string {
+    const safeId = id.toLowerCase().replace(/[^0-9a-f-]/g, '')
+    if (!UUID_PATTERN.test(safeId)) {
+        throw new Error('Invalid bottle id.')
+    }
+    return `/bottles/${safeId}`
+}
+
 export type BottleState = 'WRITING' | 'SEALED' | 'OPENED'
 
 export type WritingPeriod = 'ONE_DAY' | 'ONE_WEEK' | 'TWO_WEEKS' | 'THREE_WEEKS' | 'FOUR_WEEKS'
@@ -57,17 +69,17 @@ export async function getMyBottles(): Promise<Bottle[]> {
 }
 
 export async function getBottle(id: string): Promise<BottleDetail> {
-    const response = await api.get<BottleDetail>(`/bottles/${encodeURIComponent(id)}`)
+    const response = await api.get<BottleDetail>(bottlePath(id))
     return response.data
 }
 
 export async function updateEntry(id: string, text: string): Promise<BottleDetail> {
-    const response = await api.put<BottleDetail>(`/bottles/${encodeURIComponent(id)}/entry`, { text })
+    const response = await api.put<BottleDetail>(`${bottlePath(id)}/entry`, { text })
     return response.data
 }
 
 export async function getInviteCode(id: string): Promise<string> {
-    const response = await api.get<{ code: string }>(`/bottles/${encodeURIComponent(id)}/invite`)
+    const response = await api.get<{ code: string }>(`${bottlePath(id)}/invite`)
     return response.data.code
 }
 
