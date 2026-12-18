@@ -163,6 +163,7 @@ flowchart LR
 | D6 | Replaceable clock | Deadlines of years can be tested in seconds, and the demo can move time forward. With `BOTTLEPOST_DEMO_MODE=true` the `Clock` bean is an `AdjustableClock` with an offset; otherwise it is the plain system clock. |
 | D7 | Database schema with Flyway migrations; Hibernate only validates (`ddl-auto=validate`) | Every schema change is a reviewed SQL file and runs the same locally, in tests and in production; Hibernate never changes the database on its own. |
 | D8 | Tests run against a real PostgreSQL with Testcontainers | The tests use the same database as production, so a difference between H2 and PostgreSQL cannot hide a bug. |
+| D9 | The sea view places bottles in rows by their order, not at an exact distance from the shore | Sealed bottles are sorted by opening date and fill a grid row by row, the later ones farther out. Every bottle has its own cell, so 20 bottles stay readable at 360 px and never cover each other; the exact dates are written under each bottle. |
 
 ## Open decisions
 
