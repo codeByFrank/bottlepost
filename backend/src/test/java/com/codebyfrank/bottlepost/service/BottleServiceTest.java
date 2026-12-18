@@ -3,6 +3,7 @@ package com.codebyfrank.bottlepost.service;
 import com.codebyfrank.bottlepost.dto.BottleDetailResponse;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
+import com.codebyfrank.bottlepost.dto.EntryResponse;
 import com.codebyfrank.bottlepost.dto.MemberResponse;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
 import com.codebyfrank.bottlepost.model.*;
@@ -133,7 +134,9 @@ class BottleServiceTest {
 
         assertThat(response.state()).isEqualTo(BottleState.SEALED);
         assertThat(response.text()).isNull();
+        assertThat(response.entries()).isNull();
         verify(entryRepository, never()).findByRoundAndAuthor_GithubId(any(), any());
+        verify(entryRepository, never()).findWithAuthorByRound(any());
     }
 
     @Test
@@ -144,6 +147,21 @@ class BottleServiceTest {
 
         assertThat(response.state()).isEqualTo(BottleState.OPENED);
         assertThat(response.text()).isEqualTo("Dear future us");
+    }
+
+    @Test
+    void get_exactlyAtOpening_containsTheEntriesOfAllMembers() {
+        AppUser lea = new AppUser("2002", "Lea Example", NOW);
+        Round round = ownRoundOpeningAt(NOW);
+        when(entryRepository.findWithAuthorByRound(round)).thenReturn(List.of(
+                new Entry(round, MIRA, "Dear future us", NOW.minusSeconds(7200)),
+                new Entry(round, lea, "Lea's words", NOW.minusSeconds(3600))));
+
+        BottleDetailResponse response = service.get("1001", round.getBottle().getId());
+
+        assertThat(response.entries()).containsExactly(
+                new EntryResponse("Mira Example", true, "Dear future us"),
+                new EntryResponse("Lea Example", false, "Lea's words"));
     }
 
     @Test

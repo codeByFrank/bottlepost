@@ -26,10 +26,17 @@ export type Member = {
     hasWritten: boolean
 }
 
+export type Entry = {
+    authorName: string
+    mine: boolean
+    text: string
+}
+
 export type BottleDetail = Bottle & {
     createdByMe: boolean
     members: Member[]
     text?: string
+    entries?: Entry[]
 }
 
 export type CreateBottleRequest = {

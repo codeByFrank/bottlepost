@@ -102,7 +102,7 @@ erDiagram
 | `GET /api/me` | The logged-in user |
 | `GET /api/bottles` | Bottles I am a member of, with title, writing end, opening date and state, without text |
 | `POST /api/bottles` | Create a bottle (title, text, writing period, opening date after the writing period) |
-| `GET /api/bottles/{id}` | One bottle with its members and who has already written; the own text while `WRITING` and when `OPENED`, never while `SEALED`; never another member's text before the opening date |
+| `GET /api/bottles/{id}` | One bottle with its members and who has already written; the own text while `WRITING` and when `OPENED`, never while `SEALED`; never another member's text before the opening date; from the opening date all entries with their authors |
 | `PUT /api/bottles/{id}/entry` | Write or change the own entry, for every member; only while `WRITING`, otherwise `409` |
 | `GET /api/bottles/{id}/invite` | The invite code; only for the creator |
 | `POST /api/invites/{code}` | Join a bottle; only while `WRITING`, otherwise `409`; joining twice changes nothing |
