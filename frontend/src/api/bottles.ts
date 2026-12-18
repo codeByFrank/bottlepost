@@ -24,3 +24,12 @@ export async function getMyBottles(): Promise<Bottle[]> {
     const response = await api.get<Bottle[]>('/bottles')
     return response.data
 }
+
+export type BottleDetail = Bottle & {
+    text?: string
+}
+
+export async function getBottle(id: string): Promise<BottleDetail> {
+    const response = await api.get<BottleDetail>(`/bottles/${encodeURIComponent(id)}`)
+    return response.data
+}

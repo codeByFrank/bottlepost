@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface RoundRepository extends JpaRepository<Round, UUID> {
@@ -17,4 +18,11 @@ public interface RoundRepository extends JpaRepository<Round, UUID> {
             ORDER BY r.opensAt
             """)
     List<Round> findFirstRoundsOfCreator(@Param("githubId") String githubId);
+
+    @Query("""
+            SELECT r FROM Round r
+            JOIN FETCH r.bottle b
+            WHERE b.id = :bottleId AND b.creator.githubId = :githubId AND r.number = 1
+            """)
+    Optional<Round> findFirstRoundOfOwnBottle(@Param("bottleId") UUID bottleId, @Param("githubId") String githubId);
 }

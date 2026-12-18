@@ -1,5 +1,6 @@
 package com.codebyfrank.bottlepost.controller;
 
+import com.codebyfrank.bottlepost.dto.BottleDetailResponse;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
 import com.codebyfrank.bottlepost.service.BottleService;
@@ -11,6 +12,7 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/bottles")
@@ -22,6 +24,11 @@ public class BottleController {
     @GetMapping
     public List<BottleResponse> listMine(@AuthenticationPrincipal OAuth2User user) {
         return bottleService.listMine(user.getName());
+    }
+
+    @GetMapping("/{id}")
+    public BottleDetailResponse get(@AuthenticationPrincipal OAuth2User user, @PathVariable UUID id) {
+        return bottleService.get(user.getName(), id);
     }
 
     @PostMapping

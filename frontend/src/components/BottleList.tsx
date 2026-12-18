@@ -7,11 +7,15 @@ type State =
     | { kind: 'loaded'; bottles: Bottle[] }
     | { kind: 'error'; message: string }
 
+type BottleListProps = {
+    onSelect: (bottleId: string) => void
+}
+
 function formatDate(isoDate: string): string {
     return new Date(isoDate).toLocaleDateString()
 }
 
-export default function BottleList() {
+export default function BottleList({ onSelect }: Readonly<BottleListProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
 
     useEffect(() => {
@@ -32,7 +36,9 @@ export default function BottleList() {
                 <ul>
                     {state.bottles.map((bottle) => (
                         <li key={bottle.id}>
-                            <strong>{bottle.title}</strong>
+                            <button type="button" onClick={() => onSelect(bottle.id)}>
+                                <strong>{bottle.title}</strong>
+                            </button>
                             <span>
                 {bottle.state === 'SEALED'
                     ? ` · sealed, opens on ${formatDate(bottle.opensAt)}`
