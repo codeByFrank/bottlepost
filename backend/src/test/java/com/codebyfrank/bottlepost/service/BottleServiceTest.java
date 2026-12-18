@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -27,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,20 +53,21 @@ class BottleServiceTest {
     }
 
     @Test
-    void create_savesBottleRoundAndEntry_andReturnsSealedBottle() {
+    void create_savesBottleRoundAndEntry_andReturnsBottleOpenForWriting() {
         Instant opensAt = Instant.parse("2030-01-01T00:00:00Z");
 
         BottleResponse response = service.create("1001",
-                new CreateBottleRequest("  Us in four years ", "Dear future us", opensAt));
+                new CreateBottleRequest("  Us in four years ", "Dear future us", WritingPeriod.ONE_WEEK, opensAt));
 
         assertThat(response.title()).isEqualTo("Us in four years");
         assertThat(response.opensAt()).isEqualTo(opensAt);
-        assertThat(response.state()).isEqualTo(BottleState.SEALED);
+        assertThat(response.writingEndsAt()).isEqualTo(NOW.plus(Duration.ofDays(7)));
+        assertThat(response.state()).isEqualTo(BottleState.WRITING);
 
         ArgumentCaptor<Round> round = ArgumentCaptor.forClass(Round.class);
         verify(roundRepository).save(round.capture());
         assertThat(round.getValue().getNumber()).isEqualTo(1);
-        assertThat(round.getValue().getWritingEndsAt()).isEqualTo(NOW);
+        assertThat(round.getValue().getWritingEndsAt()).isEqualTo(NOW.plus(Duration.ofDays(7)));
 
         ArgumentCaptor<Entry> entry = ArgumentCaptor.forClass(Entry.class);
         verify(entryRepository).save(entry.capture());
@@ -73,13 +76,22 @@ class BottleServiceTest {
     }
 
     @Test
-    void create_withOpeningDateNow_isRejected() {
-        CreateBottleRequest request = new CreateBottleRequest("Title", "Text", NOW);
+    void create_withOpeningDateAtTheEndOfTheWritingPeriod_isRejected() {
+        CreateBottleRequest request = new CreateBottleRequest("Title", "Text", WritingPeriod.ONE_DAY,
+                NOW.plus(Duration.ofDays(1)));
 
         assertThatThrownBy(() -> service.create("1001", request))
                 .isInstanceOf(InvalidFieldException.class)
-                .hasMessageContaining("future");
+                .hasMessageContaining("after the end of the writing period");
         verify(bottleRepository, never()).save(any());
+    }
+
+    @Test
+    void create_withOpeningDateOneSecondAfterTheWritingPeriod_isAccepted() {
+        CreateBottleRequest request = new CreateBottleRequest("Title", "Text", WritingPeriod.ONE_DAY,
+                NOW.plus(Duration.ofDays(1)).plusSeconds(1));
+
+        assertThat(service.create("1001", request).state()).isEqualTo(BottleState.WRITING);
     }
 
     @Test
@@ -139,9 +151,60 @@ class BottleServiceTest {
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
+    @Test
+    void get_duringTheWritingPeriod_showsTheOwnText() {
+        Round round = ownRound(NOW.plusSeconds(1), NOW.plusSeconds(86400));
+
+        BottleDetailResponse response = service.get("1001", round.getBottle().getId());
+
+        assertThat(response.state()).isEqualTo(BottleState.WRITING);
+        assertThat(response.text()).isEqualTo("Dear future us");
+    }
+
+    @Test
+    void updateEntry_duringTheWritingPeriod_changesTheText() {
+        Round round = ownRound(NOW.plusSeconds(1), NOW.plusSeconds(86400));
+        Entry entry = entryRepository.findByRoundAndAuthor_GithubId(round, "1001").orElseThrow();
+
+        BottleDetailResponse response = service.updateEntry("1001", round.getBottle().getId(), "New words");
+
+        assertThat(response.text()).isEqualTo("New words");
+        assertThat(entry.getText()).isEqualTo("New words");
+        assertThat(entry.getUpdatedAt()).isEqualTo(NOW);
+        verify(entryRepository).save(entry);
+    }
+
+    @Test
+    void updateEntry_withoutAnEntryYet_createsOne() {
+        Round round = ownRound(NOW.plusSeconds(1), NOW.plusSeconds(86400));
+        when(entryRepository.findByRoundAndAuthor_GithubId(round, "1001")).thenReturn(Optional.empty());
+
+        service.updateEntry("1001", round.getBottle().getId(), "First words");
+
+        ArgumentCaptor<Entry> entry = ArgumentCaptor.forClass(Entry.class);
+        verify(entryRepository, times(1)).save(entry.capture());
+        assertThat(entry.getValue().getText()).isEqualTo("First words");
+        assertThat(entry.getValue().getAuthor()).isSameAs(MIRA);
+    }
+
+    @Test
+    void updateEntry_exactlyAtTheEndOfTheWritingPeriod_isAConflict() {
+        Round round = ownRound(NOW, NOW.plusSeconds(86400));
+        UUID bottleId = round.getBottle().getId();
+
+        assertThatThrownBy(() -> service.updateEntry("1001", bottleId, "Too late"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        verify(entryRepository, never()).save(any());
+    }
+
     private Round ownRoundOpeningAt(Instant opensAt) {
-        Bottle bottle = new Bottle("Letter to myself", MIRA, NOW.minusSeconds(86400));
-        Round round = new Round(bottle, 1, NOW.minusSeconds(86400), opensAt);
+        return ownRound(NOW.minusSeconds(86400), opensAt);
+    }
+
+    private Round ownRound(Instant writingEndsAt, Instant opensAt) {
+        Bottle bottle = new Bottle("Letter to myself", MIRA, NOW.minusSeconds(2 * 86400L));
+        Round round = new Round(bottle, 1, writingEndsAt, opensAt);
         when(roundRepository.findFirstRoundOfOwnBottle(bottle.getId(), "1001")).thenReturn(Optional.of(round));
         when(entryRepository.findByRoundAndAuthor_GithubId(round, "1001"))
                 .thenReturn(Optional.of(new Entry(round, MIRA, "Dear future us", NOW.minusSeconds(86400))));

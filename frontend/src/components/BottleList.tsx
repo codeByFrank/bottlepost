@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getMyBottles, type Bottle } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
+import { formatDate, formatDateTime } from '../format'
 
 type State =
     | { kind: 'loading' }
@@ -11,8 +12,15 @@ type BottleListProps = {
     onSelect: (bottleId: string) => void
 }
 
-function formatDate(isoDate: string): string {
-    return new Date(isoDate).toLocaleDateString()
+function describe(bottle: Bottle): string {
+    switch (bottle.state) {
+        case 'WRITING':
+            return ` · open for writing until ${formatDateTime(bottle.writingEndsAt)}`
+        case 'SEALED':
+            return ` · sealed, opens on ${formatDate(bottle.opensAt)}`
+        case 'OPENED':
+            return ` · opened on ${formatDate(bottle.opensAt)}`
+    }
 }
 
 export default function BottleList({ onSelect }: Readonly<BottleListProps>) {
@@ -39,11 +47,7 @@ export default function BottleList({ onSelect }: Readonly<BottleListProps>) {
                             <button type="button" onClick={() => onSelect(bottle.id)}>
                                 <strong>{bottle.title}</strong>
                             </button>
-                            <span>
-                {bottle.state === 'SEALED'
-                    ? ` · sealed, opens on ${formatDate(bottle.opensAt)}`
-                    : ` · opened on ${formatDate(bottle.opensAt)}`}
-              </span>
+                            <span>{describe(bottle)}</span>
                         </li>
                     ))}
                 </ul>

@@ -2,7 +2,7 @@
 
 ## Project
 
-Bottlepost is a time capsule for small groups: members write entries into a bottle, and nobody can read them before the opening date, not even the authors. It is the capstone project of a Java and React bootcamp. The requirements are in `docs/requirements.md`, the architecture and its decisions in `docs/architecture.md`.
+Bottlepost is a time capsule for small groups: members write entries into a bottle during a writing period; once it is sealed, nobody can read them before the opening date, not even the authors. It is the capstone project of a Java and React bootcamp. The requirements are in `docs/requirements.md`, the architecture and its decisions in `docs/architecture.md`.
 
 ## Folders
 
@@ -34,7 +34,7 @@ Frontend, in `frontend/`:
 
 - Controller → Service → Repository. Controllers stay thin: they validate input and call one service. Business logic lives in services, data access in repositories.
 - Every response is a DTO; entities never leave the server.
-- The server decides what a user may see. Before the opening date, no endpoint returns the text of an entry.
+- The server decides what a user may see. Before the opening date, no endpoint returns the text of another member's entry; once a bottle is sealed, not even the author's own.
 - Time comes from the injected `java.time.Clock`, never from `now()` without a clock.
 - Errors are returned as `ProblemDetail`.
 - Every public endpoint has at least one test.

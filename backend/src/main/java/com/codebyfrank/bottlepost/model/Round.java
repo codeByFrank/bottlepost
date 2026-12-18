@@ -45,6 +45,9 @@ public class Round {
     }
 
     public BottleState stateAt(Instant now) {
+        if (now.isBefore(writingEndsAt)) {
+            return BottleState.WRITING;
+        }
         return now.isBefore(opensAt) ? BottleState.SEALED : BottleState.OPENED;
     }
 }

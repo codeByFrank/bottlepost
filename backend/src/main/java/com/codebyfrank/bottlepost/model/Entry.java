@@ -44,4 +44,9 @@ public class Entry {
         this.text = text;
         this.updatedAt = updatedAt;
     }
+
+    public void changeText(String text, Instant updatedAt) {
+        this.text = text;
+        this.updatedAt = updatedAt;
+    }
 }
