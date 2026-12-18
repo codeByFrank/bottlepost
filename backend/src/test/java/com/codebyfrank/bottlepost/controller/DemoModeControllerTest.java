@@ -13,6 +13,7 @@ import com.codebyfrank.bottlepost.repository.BottleRepository;
 import com.codebyfrank.bottlepost.repository.EntryRepository;
 import com.codebyfrank.bottlepost.repository.InvitationRepository;
 import com.codebyfrank.bottlepost.repository.RoundRepository;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -119,6 +121,24 @@ class DemoModeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.offsetSeconds").value(0));
         expectState("WRITING");
+    }
+
+    @Test
+    void movingTheClock_alsoMovesTheServerTimeOfTheBottle() throws Exception {
+        Instant before = Instant.now();
+
+        mockMvc.perform(post("/api/demo/forward").with(oauth2Login().oauth2User(mira())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"step": "ONE_WEEK"}
+                                """))
+                .andExpect(status().isOk());
+        String body = mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(mira())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        Instant serverTime = Instant.parse(JsonPath.read(body, "$.serverTime"));
+        assertThat(serverTime).isAfterOrEqualTo(before.plus(Duration.ofDays(7)));
     }
 
     @Test

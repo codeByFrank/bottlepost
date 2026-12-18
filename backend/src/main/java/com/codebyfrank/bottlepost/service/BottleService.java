@@ -72,14 +72,15 @@ public class BottleService {
     @Transactional(readOnly = true)
     public BottleDetailResponse get(String githubId, UUID bottleId) {
         Round round = findMemberFirstRound(bottleId, githubId);
-        BottleState state = round.stateAt(Instant.now(clock));
+        Instant now = Instant.now(clock);
+        BottleState state = round.stateAt(now);
         String text = null;
         if (state != BottleState.SEALED) {
             text = entryRepository.findByRoundAndAuthor_GithubId(round, githubId)
                     .map(Entry::getText)
                     .orElse(null);
         }
-        return toDetail(round, state, githubId, text);
+        return toDetail(round, state, now, githubId, text);
     }
 
     @Transactional
@@ -95,7 +96,7 @@ public class BottleService {
                 .orElseGet(() -> new Entry(round, findUser(githubId), text, now));
         entry.changeText(text, now);
         entryRepository.save(entry);
-        return toDetail(round, state, githubId, text);
+        return toDetail(round, state, now, githubId, text);
     }
 
     private AppUser findUser(String githubId) {
@@ -112,7 +113,8 @@ public class BottleService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Bottle not found.");
     }
 
-    private BottleDetailResponse toDetail(Round round, BottleState state, String githubId, String text) {
+    private BottleDetailResponse toDetail(Round round, BottleState state, Instant now, String githubId,
+                                          String text) {
         Bottle bottle = round.getBottle();
         boolean createdByMe = bottle.getCreator().getGithubId().equals(githubId);
         Set<UUID> authorIds = entryRepository.findAuthorIdsByRound(round);
@@ -130,6 +132,6 @@ public class BottleService {
                         authorIds.contains(member.getUser().getId())))
                 .toList();
         return new BottleDetailResponse(bottle.getId(), bottle.getTitle(), round.getWritingEndsAt(),
-                round.getOpensAt(), state, createdByMe, members, text, entries);
+                round.getOpensAt(), state, now, createdByMe, members, text, entries);
     }
 }

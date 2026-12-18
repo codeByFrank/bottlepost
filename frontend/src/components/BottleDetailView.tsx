@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getBottle, type BottleDetail } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
@@ -7,6 +7,8 @@ import EntryEditor from './EntryEditor'
 import EntryList from './EntryList'
 import InviteLink from './InviteLink'
 import MemberList from './MemberList'
+import SealedBottle from './SealedBottle'
+import WritingCountdown from './WritingCountdown'
 
 type BottleDetailViewProps = {
     bottleId: string
@@ -39,11 +41,14 @@ function BackButton({ onClick }: Readonly<{ onClick: () => void }>) {
 export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleDetailViewProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
 
-    useEffect(() => {
+    // Loads the bottle; also called when a countdown runs out, because only the server decides the new state.
+    const load = useCallback(() => {
         void getBottle(bottleId)
             .then((bottle) => setState({ kind: 'loaded', bottle }))
             .catch((error: unknown) => setState({ kind: 'error', message: getErrorMessage(error) }))
     }, [bottleId])
+
+    useEffect(load, [load])
 
     if (state.kind !== 'loaded') {
         return (
@@ -59,25 +64,12 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
 
     if (bottle.state === 'SEALED') {
         return (
-            <section className="card bottle-page bottle-page-sealed" aria-labelledby="bottle-detail">
-                <div className="sealed-sky">
-                    <BackButton onClick={onClose} />
-                    <p className="eyebrow">Sealed</p>
-                    <h2 id="bottle-detail">{bottle.title}</h2>
-                    <p className="sealed-label">Opens on</p>
-                    <p className="sealed-date">{formatDate(bottle.opensAt)}</p>
-                </div>
-                <div className="sealed-water">
-                    <svg className="sealed-wave" viewBox="0 0 390 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                        <path d="M0 14q24-10 48 0t48 0 48 0 48 0 48 0 48 0 48 0 48 0 48 0V30H0Z" />
-                    </svg>
-                    <div className="sealed-bottle">
-                        <Bottle look="sealed" moving />
-                    </div>
-                    <p className="secret">Until then nobody can read the entries. Not even you.</p>
-                    <MemberList members={bottle.members} />
-                </div>
-            </section>
+            <SealedBottle
+                key={bottle.serverTime}
+                bottle={bottle}
+                backButton={<BackButton onClick={onClose} />}
+                onOpened={load}
+            />
         )
     }
 
@@ -102,6 +94,12 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
             <header className="page-head">
                 <p className="eyebrow">Open for writing</p>
                 <h2 id="bottle-detail">{bottle.title}</h2>
+                <WritingCountdown
+                    key={bottle.serverTime}
+                    serverTime={bottle.serverTime}
+                    writingEndsAt={bottle.writingEndsAt}
+                    onReached={load}
+                />
                 <p className="page-line">
                     Open for writing until {formatDateTime(bottle.writingEndsAt)}. Then it is sealed until{' '}
                     {formatDate(bottle.opensAt)}, and nobody can read it, not even you.

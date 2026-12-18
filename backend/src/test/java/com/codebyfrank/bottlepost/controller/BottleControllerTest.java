@@ -241,6 +241,7 @@ class BottleControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("WRITING"))
                 .andExpect(jsonPath("$.writingEndsAt").value("2030-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.serverTime").exists())
                 .andExpect(jsonPath("$.text").value("Secret text of Still writing"));
     }
 

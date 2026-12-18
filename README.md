@@ -44,6 +44,7 @@ npm install
 npm run dev     # starts on http://localhost:5173
 npm run build   # type check and production build
 npm run lint
+npm test        # unit tests with Vitest
 ```
 
 Check that it runs: http://localhost:5173 shows "Server status: ok".

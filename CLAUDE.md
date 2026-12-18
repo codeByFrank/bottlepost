@@ -23,6 +23,7 @@ Frontend, in `frontend/`:
 - Start: `npm run dev` (the backend must run on port 8080)
 - Build with type check: `npm run build`
 - Lint: `npm run lint`
+- Test: `npm test`
 
 ## Before you change anything
 
