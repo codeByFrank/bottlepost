@@ -2,7 +2,7 @@ import axios from 'axios'
 
 export const api = axios.create({ baseURL: '/api' })
 
-type ProblemDetail = { title?: string; detail?: string }
+type ProblemDetail = { title?: string; detail?: string; errors?: Record<string, string> }
 
 export function getErrorMessage(error: unknown): string {
     if (axios.isAxiosError<ProblemDetail>(error)) {
@@ -16,4 +16,11 @@ export function getErrorMessage(error: unknown): string {
         )
     }
     return 'Something went wrong.'
+}
+
+export function getFieldErrors(error: unknown): Record<string, string> {
+    if (axios.isAxiosError<ProblemDetail>(error)) {
+        return error.response?.data?.errors ?? {}
+    }
+    return {}
 }

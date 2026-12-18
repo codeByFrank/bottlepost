@@ -1,0 +1,82 @@
+package com.codebyfrank.bottlepost.service;
+
+import com.codebyfrank.bottlepost.dto.BottleResponse;
+import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
+import com.codebyfrank.bottlepost.exception.InvalidFieldException;
+import com.codebyfrank.bottlepost.model.AppUser;
+import com.codebyfrank.bottlepost.model.BottleState;
+import com.codebyfrank.bottlepost.model.Entry;
+import com.codebyfrank.bottlepost.model.Round;
+import com.codebyfrank.bottlepost.repository.AppUserRepository;
+import com.codebyfrank.bottlepost.repository.BottleRepository;
+import com.codebyfrank.bottlepost.repository.EntryRepository;
+import com.codebyfrank.bottlepost.repository.RoundRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class BottleServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-15T09:00:00Z");
+    private static final AppUser MIRA = new AppUser("1001", "Mira Example", NOW);
+
+    private final AppUserRepository appUserRepository = mock(AppUserRepository.class);
+    private final BottleRepository bottleRepository = mock(BottleRepository.class);
+    private final RoundRepository roundRepository = mock(RoundRepository.class);
+    private final EntryRepository entryRepository = mock(EntryRepository.class);
+    private final BottleService service = new BottleService(appUserRepository, bottleRepository,
+            roundRepository, entryRepository, Clock.fixed(NOW, ZoneOffset.UTC));
+
+    @BeforeEach
+    void setUp() {
+        when(appUserRepository.findByGithubId("1001")).thenReturn(Optional.of(MIRA));
+        when(bottleRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(roundRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(entryRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void create_savesBottleRoundAndEntry_andReturnsSealedBottle() {
+        Instant opensAt = Instant.parse("2030-01-01T00:00:00Z");
+
+        BottleResponse response = service.create("1001",
+                new CreateBottleRequest("  Us in four years ", "Dear future us", opensAt));
+
+        assertThat(response.title()).isEqualTo("Us in four years");
+        assertThat(response.opensAt()).isEqualTo(opensAt);
+        assertThat(response.state()).isEqualTo(BottleState.SEALED);
+
+        ArgumentCaptor<Round> round = ArgumentCaptor.forClass(Round.class);
+        verify(roundRepository).save(round.capture());
+        assertThat(round.getValue().getNumber()).isEqualTo(1);
+        assertThat(round.getValue().getWritingEndsAt()).isEqualTo(NOW);
+
+        ArgumentCaptor<Entry> entry = ArgumentCaptor.forClass(Entry.class);
+        verify(entryRepository).save(entry.capture());
+        assertThat(entry.getValue().getText()).isEqualTo("Dear future us");
+        assertThat(entry.getValue().getAuthor()).isSameAs(MIRA);
+    }
+
+    @Test
+    void create_withOpeningDateNow_isRejected() {
+        CreateBottleRequest request = new CreateBottleRequest("Title", "Text", NOW);
+
+        assertThatThrownBy(() -> service.create("1001", request))
+                .isInstanceOf(InvalidFieldException.class)
+                .hasMessageContaining("future");
+        verify(bottleRepository, never()).save(any());
+    }
+}

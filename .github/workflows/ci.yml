@@ -21,6 +21,11 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      - name: Log in to Docker Hub (higher pull limit for Testcontainers)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
       - name: Build, test and measure coverage
         run: ./mvnw -B verify
       - name: SonarQube Cloud analysis
