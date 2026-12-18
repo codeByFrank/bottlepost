@@ -194,6 +194,7 @@ class BottleServiceTest {
         assertThat(response.state()).isEqualTo(BottleState.WRITING);
         assertThat(response.text()).isEqualTo("Dear future us");
         assertThat(response.createdByMe()).isTrue();
+        assertThat(response.serverTime()).isEqualTo(NOW);
     }
 
     @Test
@@ -218,6 +219,7 @@ class BottleServiceTest {
         BottleDetailResponse response = service.updateEntry("1001", round.getBottle().getId(), "New words");
 
         assertThat(response.text()).isEqualTo("New words");
+        assertThat(response.serverTime()).isEqualTo(NOW);
         assertThat(entry.getText()).isEqualTo("New words");
         assertThat(entry.getUpdatedAt()).isEqualTo(NOW);
         verify(entryRepository).save(entry);

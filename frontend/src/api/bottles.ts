@@ -45,6 +45,7 @@ export type Entry = {
 }
 
 export type BottleDetail = Bottle & {
+    serverTime: string
     createdByMe: boolean
     members: Member[]
     text?: string
