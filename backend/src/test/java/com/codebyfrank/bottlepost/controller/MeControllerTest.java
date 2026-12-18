@@ -3,6 +3,11 @@ package com.codebyfrank.bottlepost.controller;
 import com.codebyfrank.bottlepost.TestcontainersConfiguration;
 import com.codebyfrank.bottlepost.model.AppUser;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
+import com.codebyfrank.bottlepost.repository.BottleMemberRepository;
+import com.codebyfrank.bottlepost.repository.BottleRepository;
+import com.codebyfrank.bottlepost.repository.EntryRepository;
+import com.codebyfrank.bottlepost.repository.InvitationRepository;
+import com.codebyfrank.bottlepost.repository.RoundRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,8 +42,30 @@ class MeControllerTest {
     @Autowired
     private AppUserRepository appUserRepository;
 
+    @Autowired
+    private InvitationRepository invitationRepository;
+
+    @Autowired
+    private BottleMemberRepository bottleMemberRepository;
+
+    @Autowired
+    private EntryRepository entryRepository;
+
+    @Autowired
+    private RoundRepository roundRepository;
+
+    @Autowired
+    private BottleRepository bottleRepository;
+
+    // Other test classes share this database and may leave bottles behind, so everything that
+    // points at a user is deleted first; the order of the test classes must not matter.
     @BeforeEach
     void setUp() {
+        invitationRepository.deleteAll();
+        bottleMemberRepository.deleteAll();
+        entryRepository.deleteAll();
+        roundRepository.deleteAll();
+        bottleRepository.deleteAll();
         appUserRepository.deleteAll();
     }
 
