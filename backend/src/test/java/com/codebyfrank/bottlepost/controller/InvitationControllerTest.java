@@ -19,10 +19,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Instant;
 import java.util.Map;
@@ -101,7 +103,7 @@ class InvitationControllerTest {
     void join_duringTheWritingPeriod_makesMeAMemberWhoSeesTheBottle() throws Exception {
         Invitation invitation = saveBottle("Team bottle", "2030-01-01T00:00:00Z");
 
-        mockMvc.perform(post("/api/invites/{code}", invitation.getCode())
+        mockMvc.perform(joinRequest(invitation.getCode())
                         .with(oauth2Login().oauth2User(user("2002"))).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Team bottle"))
@@ -123,7 +125,7 @@ class InvitationControllerTest {
         Invitation invitation = saveBottle("Team bottle", "2030-01-01T00:00:00Z");
 
         for (int attempt = 0; attempt < 2; attempt++) {
-            mockMvc.perform(post("/api/invites/{code}", invitation.getCode())
+            mockMvc.perform(joinRequest(invitation.getCode())
                             .with(oauth2Login().oauth2User(user("2002"))).with(csrf()))
                     .andExpect(status().isOk());
         }
@@ -135,7 +137,7 @@ class InvitationControllerTest {
     void join_afterTheWritingPeriod_returns409() throws Exception {
         Invitation invitation = saveBottle("Sealed bottle", "2025-01-01T00:00:00Z");
 
-        mockMvc.perform(post("/api/invites/{code}", invitation.getCode())
+        mockMvc.perform(joinRequest(invitation.getCode())
                         .with(oauth2Login().oauth2User(user("2002"))).with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("The writing period is over. Nobody can join this bottle anymore."));
@@ -145,16 +147,24 @@ class InvitationControllerTest {
 
     @Test
     void join_withUnknownCode_returns404() throws Exception {
-        mockMvc.perform(post("/api/invites/{code}", "no-such-code")
+        mockMvc.perform(joinRequest("0123456789abcdef0123456789abcdef")
                         .with(oauth2Login().oauth2User(user("2002"))).with(csrf()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void join_withMalformedCode_returns400() throws Exception {
+        mockMvc.perform(joinRequest("..")
+                        .with(oauth2Login().oauth2User(user("2002"))).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.code").value("The invite code is not valid."));
     }
 
     @Test
     void join_withoutLogin_returns401() throws Exception {
         Invitation invitation = saveBottle("Team bottle", "2030-01-01T00:00:00Z");
 
-        mockMvc.perform(post("/api/invites/{code}", invitation.getCode()).with(csrf()))
+        mockMvc.perform(joinRequest(invitation.getCode()).with(csrf()))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -162,7 +172,7 @@ class InvitationControllerTest {
     void join_withoutCsrfToken_isRejected() throws Exception {
         Invitation invitation = saveBottle("Team bottle", "2030-01-01T00:00:00Z");
 
-        mockMvc.perform(post("/api/invites/{code}", invitation.getCode())
+        mockMvc.perform(joinRequest(invitation.getCode())
                         .with(oauth2Login().oauth2User(user("2002"))))
                 .andExpect(status().isForbidden());
 
@@ -176,6 +186,12 @@ class InvitationControllerTest {
         entryRepository.save(new Entry(round, mira, "Mira's secret", CREATED_AT));
         bottleMemberRepository.save(new BottleMember(bottle, mira, CREATED_AT));
         return invitationRepository.save(new Invitation(bottle, CREATED_AT));
+    }
+
+    private static MockHttpServletRequestBuilder joinRequest(String code) {
+        return post("/api/invites")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\": \"" + code + "\"}");
     }
 
     private static OAuth2User user(String githubId) {

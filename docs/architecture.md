@@ -106,7 +106,7 @@ erDiagram
 | `PUT /api/bottles/{id}/entry` | Write or change the own entry, for every member; only while `WRITING`, otherwise `409` |
 | `GET /api/demo`, `POST /api/demo/forward`, `POST /api/demo/reset` | Demo mode only (S3): show, move forward (`ONE_DAY`, `ONE_WEEK`) or reset the clock; `404` when demo mode is off |
 | `GET /api/bottles/{id}/invite` | The invite code; only for the creator |
-| `POST /api/invites/{code}` | Join a bottle; only while `WRITING`, otherwise `409`; joining twice changes nothing |
+| `POST /api/invites` | Join a bottle with `{ code }` in the body; a malformed code gives `400`, an unknown one `404`; only while `WRITING`, otherwise `409`; joining twice changes nothing |
 
 Errors:
 - Errors are `ProblemDetail` (`application/problem+json`); validation errors list the fields.

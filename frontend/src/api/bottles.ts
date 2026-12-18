@@ -72,6 +72,7 @@ export async function getInviteCode(id: string): Promise<string> {
 }
 
 export async function joinBottle(code: string): Promise<Bottle> {
-    const response = await api.post<Bottle>(`/invites/${encodeURIComponent(code)}`)
+    // The code goes in the body, never in the path, so it cannot change which endpoint is called.
+    const response = await api.post<Bottle>('/invites', { code })
     return response.data
 }
