@@ -20,7 +20,7 @@ export default function EntryList({ entries }: Readonly<EntryListProps>) {
                         <li
                             key={`${index}-${entry.authorName}`}
                             className="note"
-                            style={{ '--tilt': TILTS[index % TILTS.length] } as CSSProperties}
+                            style={{ '--tilt': TILTS[index % TILTS.length], '--i': index } as CSSProperties}
                         >
                             <h4>
                                 {entry.authorName}
