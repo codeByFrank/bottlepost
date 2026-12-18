@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { getMyBottles, type Bottle as BottleData } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
-import { formatDate, formatDateTime } from '../format'
-import Bottle, { type BottleLook } from './Bottle'
+import { bottleStatus } from '../bottleStatus'
+import type { SeaView } from '../sea'
+import Bottle from './Bottle'
+import BottleSea from './BottleSea'
 
 type State =
     | { kind: 'loading' }
@@ -10,23 +12,17 @@ type State =
     | { kind: 'error'; message: string }
 
 type BottleListProps = {
+    view: SeaView
+    onViewChange: (view: SeaView) => void
     onSelect: (bottleId: string) => void
 }
 
-type Row = { look: BottleLook; tag: string; line: string }
+const VIEWS: ReadonlyArray<{ value: SeaView; label: string }> = [
+    { value: 'sea', label: 'Sea' },
+    { value: 'list', label: 'List' },
+]
 
-function describe(bottle: BottleData): Row {
-    switch (bottle.state) {
-        case 'WRITING':
-            return { look: 'notes', tag: 'Open for writing', line: `until ${formatDateTime(bottle.writingEndsAt)}` }
-        case 'SEALED':
-            return { look: 'sealed', tag: 'Sealed', line: `opens on ${formatDate(bottle.opensAt)}` }
-        case 'OPENED':
-            return { look: 'glowing', tag: 'Opened', line: `opened on ${formatDate(bottle.opensAt)}` }
-    }
-}
-
-export default function BottleList({ onSelect }: Readonly<BottleListProps>) {
+export default function BottleList({ view, onViewChange, onSelect }: Readonly<BottleListProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
 
     useEffect(() => {
@@ -36,17 +32,34 @@ export default function BottleList({ onSelect }: Readonly<BottleListProps>) {
     }, [])
 
     return (
-        <section className="card" aria-labelledby="my-bottles">
-            <h2 id="my-bottles">My bottles</h2>
+        <section className="card bottles" aria-labelledby="my-bottles">
+            <div className="bottles-head">
+                <h2 id="my-bottles">My bottles</h2>
+                <div className="seg" role="group" aria-label="Show bottles as">
+                    {VIEWS.map((option) => (
+                        <button
+                            key={option.value}
+                            type="button"
+                            aria-pressed={view === option.value}
+                            onClick={() => onViewChange(option.value)}
+                        >
+                            {option.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
             {state.kind === 'loading' && <p>Loading your bottles …</p>}
             {state.kind === 'error' && <p role="alert">{state.message}</p>}
             {state.kind === 'loaded' && state.bottles.length === 0 && (
                 <p>No bottles yet. Write your first one above.</p>
             )}
-            {state.kind === 'loaded' && state.bottles.length > 0 && (
+            {state.kind === 'loaded' && state.bottles.length > 0 && view === 'sea' && (
+                <BottleSea bottles={state.bottles} onSelect={onSelect} />
+            )}
+            {state.kind === 'loaded' && state.bottles.length > 0 && view === 'list' && (
                 <ul className="bottle-list">
                     {state.bottles.map((bottle) => {
-                        const row = describe(bottle)
+                        const row = bottleStatus(bottle)
                         return (
                             <li key={bottle.id}>
                                 <button type="button" className="bottle-row" onClick={() => onSelect(bottle.id)}>

@@ -8,6 +8,7 @@ import DemoBanner from './components/DemoBanner'
 import Bottle from './components/Bottle'
 import { joinBottle } from './api/bottles'
 import { hasPendingInvite, rememberInviteFromUrl, takePendingInvite } from './invite'
+import type { SeaView } from './sea'
 
 type State =
     | { kind: 'loading' }
@@ -20,6 +21,8 @@ export default function App() {
     const [refreshKey, setRefreshKey] = useState(0)
     const [selectedBottleId, setSelectedBottleId] = useState<string | null>(null)
     const [joinError, setJoinError] = useState<string | null>(null)
+    // Kept only while the page is open; nothing is stored in the browser.
+    const [view, setView] = useState<SeaView>('sea')
 
     useEffect(() => {
         rememberInviteFromUrl()
@@ -94,7 +97,12 @@ export default function App() {
                         {selectedBottleId === null ? (
                             <>
                                 <NewBottleForm onCreated={() => setRefreshKey((key) => key + 1)} />
-                                <BottleList key={refreshKey} onSelect={setSelectedBottleId} />
+                                <BottleList
+                                    key={refreshKey}
+                                    view={view}
+                                    onViewChange={setView}
+                                    onSelect={setSelectedBottleId}
+                                />
                             </>
                         ) : (
                             <BottleDetailView
