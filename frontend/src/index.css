@@ -1,111 +1,557 @@
+/*
+ * Bottlepost design foundation, taken from the design prototype ("the shore").
+ * Three colours (sea, sand, accent) plus greys, a letter face for what people write,
+ * a plain face for controls, and slow, tidal motion. Only system fonts: no requests to other servers.
+ */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  color-scheme: light;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  /* the three colours */
+  --sea: #0f4856;
+  --sand: #e8d4ae;
+  --accent: #e8704a;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* type */
+  --font-letter: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', P052, Georgia, serif;
+  --font-ui: 'Avenir Next', Avenir, 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Helvetica, system-ui, sans-serif;
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  /* sea and sand */
+  --on-sea: #fbf6ea;
+  --on-sea-soft: #c5d9d8;
+  --sand-shade: #cbb384;
+
+  /* paper and ink: paper stays paper in both themes */
+  --paper: #fbf6ea;
+  --paper-line: #e4d9c2;
+  --ink: #0a2630;
+  --ink-soft: #3c5963;
+  --field-edge: #5b7078;
+
+  /* app surfaces */
+  --page: #e9e2d3;
+  --on-page: #0a2630;
+  --on-page-soft: #3c5963;
+  --surface: #fbf6ea;
+  --on-surface: #0a2630;
+  --on-surface-soft: #3c5963;
+  --hairline: rgba(10, 38, 48, 0.16);
+
+  /* accent family */
+  --on-accent: #0a2630;
+  --accent-deep: #c4522d;
+  --accent-on-surface: #b4431f;
+  --glow: rgba(232, 112, 74, 0.55);
+
+  /* glass of the bottle */
+  --glass: rgba(224, 241, 237, 0.5);
+  --glass-lit: rgba(255, 238, 214, 0.78);
+  --glass-edge: #0f4856;
+  --shine: rgba(255, 255, 255, 0.9);
+
+  --shadow: rgba(10, 38, 48, 0.22);
+  --ring: #0a2630;
+
+  /* motion: slow and tidal */
+  --tide: cubic-bezier(0.45, 0.05, 0.3, 1);
+  --travel: 4.2s;
+  --bob: 6.5s;
 }
 
+/* The dark theme is the same shore at night. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+    color-scheme: dark;
+    --sea: #0c333e;
+    --sand: #4b4232;
+    --accent: #ee7f5b;
+    --on-sea: #f4ebd6;
+    --on-sea-soft: #b5cbcb;
+    --sand-shade: #332d22;
+    --paper: #efe5ce;
+    --paper-line: #d6caaf;
+    --field-edge: #d6caaf;
+    --page: #06161b;
+    --on-page: #f4ebd6;
+    --on-page-soft: #afc4c5;
+    --surface: #0e2a33;
+    --on-surface: #f4ebd6;
+    --on-surface-soft: #afc4c5;
+    --hairline: rgba(244, 235, 214, 0.2);
+    --accent-deep: #c9583a;
+    --accent-on-surface: #ee7f5b;
+    --glow: rgba(238, 127, 91, 0.55);
+    --glass: rgba(200, 228, 224, 0.3);
+    --glass-lit: rgba(255, 226, 196, 0.62);
+    --glass-edge: #bfd9d6;
+    --shine: rgba(255, 255, 255, 0.7);
+    --shadow: rgba(0, 0, 0, 0.5);
+    --ring: #f4ebd6;
   }
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+/* ---------- base ---------- */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100svh;
+  background: var(--page);
+  color: var(--on-page);
+  font: 16px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
 }
 
 h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
+h2,
+h3,
+p,
+ul,
+blockquote {
   margin: 0;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+h2,
+h3 {
+  font-family: var(--font-letter);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+h2 {
+  font-size: 24px;
+}
+
+h3 {
+  font-size: 19px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+[role='alert'] {
+  color: var(--accent-on-surface);
+  font-weight: 700;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.eyebrow {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-surface-soft);
+}
+
+/* ---------- controls ---------- */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1.5px solid var(--hairline);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--on-surface);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  border-color: var(--on-surface);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* The main action: submit buttons and the login link. */
+button[type='submit'],
+.button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button[type='submit']:hover:not(:disabled),
+.button-primary:hover {
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
+}
+
+label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--on-surface-soft);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1.5px solid var(--field-edge);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+input:read-only {
+  background: transparent;
+  color: var(--on-surface);
+}
+
+textarea {
+  font-family: var(--font-letter);
+  font-size: 17px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+form > p,
+section > p {
+  margin-bottom: 14px;
+}
+
+/* ---------- layout ---------- */
+.app {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  background: var(--sea);
+  color: var(--on-sea);
+  --ring: var(--on-sea);
+}
+
+.topbar-inner,
+.content,
+.footer {
+  width: 100%;
+  max-width: 680px;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+.topbar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 18px;
+}
+
+.wordmark {
+  font-family: var(--font-letter);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.tagline {
+  font-size: 13px;
+  color: var(--on-sea-soft);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--on-sea-soft);
+}
+
+.topbar button {
+  min-height: 34px;
+  padding: 0 14px;
+  border-color: currentColor;
+  color: var(--on-sea);
+}
+
+.topbar button:hover:not(:disabled) {
+  border-color: var(--on-sea);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-block: 24px 32px;
+}
+
+.card {
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--on-surface);
+  --ring: var(--on-surface);
+  box-shadow: 0 0 0 1px var(--hairline), 0 18px 36px -24px var(--shadow);
+}
+
+.card > h2 {
+  margin-bottom: 14px;
+}
+
+.card section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-block: 32px;
+  text-align: center;
+}
+
+.welcome .bottle-icon {
+  width: 72px;
+}
+
+.welcome-title {
+  font-family: var(--font-letter);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.welcome-lede {
+  max-width: 34ch;
+  color: var(--on-surface-soft);
+}
+
+.footer {
+  padding-block: 16px 24px;
+  font-size: 12px;
+  color: var(--on-page-soft);
+}
+
+/* ---------- bottle list ---------- */
+.bottle-list {
+  padding: 0;
+  list-style: none;
+}
+
+.bottle-row {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 2px 14px;
+  width: 100%;
+  min-height: 0;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+}
+
+.bottle-list li:last-child .bottle-row {
+  border-bottom: 0;
+}
+
+.bottle-row:hover:not(:disabled) {
+  border-color: var(--hairline);
+}
+
+.bottle-row:hover .bottle-row-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bottle-row .bottle-icon {
+  grid-row: 1 / span 3;
+  width: 28px;
+}
+
+.bottle-row-tag {
+  grid-column: 2;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--on-surface-soft);
+}
+
+.bottle-row-title {
+  grid-column: 2;
+  font-family: var(--font-letter);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.bottle-row-line {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--on-surface-soft);
+}
+
+.bottle-row-chevron {
+  grid-column: 3;
+  grid-row: 1 / span 3;
+  color: var(--on-surface-soft);
+}
+
+/* ---------- bottle drawing ---------- */
+.bottle-icon {
+  display: block;
+  height: auto;
+  aspect-ratio: 60 / 140;
+  overflow: visible;
+}
+
+.b-note rect {
+  fill: var(--paper);
+}
+
+.b-note .b-ribbon {
+  fill: var(--accent);
+}
+
+.b-note-edge {
+  fill: none;
+  stroke: var(--paper-line);
+  stroke-width: 1;
+}
+
+.b-glass {
+  fill: var(--glass);
+  stroke: var(--glass-edge);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.b-lip {
+  fill: var(--glass);
+  stroke: var(--glass-edge);
+  stroke-width: 2;
+}
+
+.b-shine {
+  fill: none;
+  stroke: var(--shine);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.b-cork rect {
+  fill: var(--accent);
+}
+
+.b-grain {
+  fill: none;
+  stroke: var(--accent-deep);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.b-seal {
+  fill: var(--accent-deep);
+}
+
+.bottle-glowing .b-glass {
+  fill: var(--glass-lit);
+}
+
+.bottle-glowing {
+  filter: drop-shadow(0 0 6px var(--glow));
+}
+
+/* Sealed bottles bob slowly, like on the water. */
+.bottle-sealed.bottle-moving {
+  transform-origin: 50% 72%;
+  animation: bob var(--bob) ease-in-out infinite;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(-1.5%) rotate(-3.5deg);
+  }
+  50% {
+    transform: translateY(2.5%) rotate(3deg);
+  }
+}
+
+/* Whoever asks their device for less motion gets none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- demo banner ---------- */
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1.5px dashed var(--accent-on-surface);
+  font-size: 14px;
+}
+
+.demo-banner button {
+  min-height: 34px;
+  padding: 0 14px;
+}
+
+.card section > h3 {
+  margin-bottom: 8px;
 }

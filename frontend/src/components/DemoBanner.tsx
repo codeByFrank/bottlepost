@@ -43,7 +43,7 @@ export default function DemoBanner({ onTimeChanged }: Readonly<DemoBannerProps>)
     }
 
     return (
-        <aside role="status" aria-label="Demo mode">
+        <aside className="card demo-banner" role="status" aria-label="Demo mode">
             <strong>Demo mode: </strong>
             {offset !== null && describeOffset(offset)}{' '}
             {(['ONE_DAY', 'ONE_WEEK'] as DemoStep[]).map((step) => (

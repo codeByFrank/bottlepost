@@ -27,7 +27,7 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
     }, [bottleId])
 
     return (
-        <section aria-labelledby="bottle-detail">
+        <section className="card" aria-labelledby="bottle-detail">
             {state.kind === 'loading' && <p>Loading the bottle …</p>}
             {state.kind === 'error' && <p role="alert">{state.message}</p>}
             {state.kind === 'loaded' && (

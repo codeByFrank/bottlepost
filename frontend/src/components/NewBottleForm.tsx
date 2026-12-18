@@ -60,7 +60,7 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
     }
 
     return (
-        <form onSubmit={(event) => void handleSubmit(event)} noValidate>
+        <form className="card" onSubmit={(event) => void handleSubmit(event)} noValidate>
             <h2>New bottle</h2>
 
             <p>
