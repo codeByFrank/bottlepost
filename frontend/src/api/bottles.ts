@@ -21,6 +21,7 @@ export type Bottle = {
 }
 
 export type BottleDetail = Bottle & {
+    createdByMe: boolean
     text?: string
 }
 
@@ -48,5 +49,15 @@ export async function getBottle(id: string): Promise<BottleDetail> {
 
 export async function updateEntry(id: string, text: string): Promise<BottleDetail> {
     const response = await api.put<BottleDetail>(`/bottles/${encodeURIComponent(id)}/entry`, { text })
+    return response.data
+}
+
+export async function getInviteCode(id: string): Promise<string> {
+    const response = await api.get<{ code: string }>(`/bottles/${encodeURIComponent(id)}/invite`)
+    return response.data.code
+}
+
+export async function joinBottle(code: string): Promise<Bottle> {
+    const response = await api.post<Bottle>(`/invites/${encodeURIComponent(code)}`)
     return response.data
 }

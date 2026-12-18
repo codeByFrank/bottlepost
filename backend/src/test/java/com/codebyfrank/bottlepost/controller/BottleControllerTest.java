@@ -3,8 +3,10 @@ package com.codebyfrank.bottlepost.controller;
 import com.codebyfrank.bottlepost.TestcontainersConfiguration;
 import com.codebyfrank.bottlepost.model.AppUser;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
+import com.codebyfrank.bottlepost.repository.BottleMemberRepository;
 import com.codebyfrank.bottlepost.repository.BottleRepository;
 import com.codebyfrank.bottlepost.repository.EntryRepository;
+import com.codebyfrank.bottlepost.repository.InvitationRepository;
 import com.codebyfrank.bottlepost.repository.RoundRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,8 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.test.web.servlet.MockMvc;
 import com.codebyfrank.bottlepost.model.Bottle;
+import com.codebyfrank.bottlepost.model.BottleMember;
+import com.codebyfrank.bottlepost.model.Invitation;
 import com.codebyfrank.bottlepost.model.Entry;
 import com.codebyfrank.bottlepost.model.Round;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -56,10 +60,18 @@ class BottleControllerTest {
     @Autowired
     private EntryRepository entryRepository;
 
+    @Autowired
+    private BottleMemberRepository bottleMemberRepository;
+
+    @Autowired
+    private InvitationRepository invitationRepository;
+
     private AppUser mira;
 
     @BeforeEach
     void setUp() {
+        invitationRepository.deleteAll();
+        bottleMemberRepository.deleteAll();
         entryRepository.deleteAll();
         roundRepository.deleteAll();
         bottleRepository.deleteAll();
@@ -85,6 +97,8 @@ class BottleControllerTest {
         assertThat(bottleRepository.count()).isEqualTo(1);
         assertThat(roundRepository.count()).isEqualTo(1);
         assertThat(entryRepository.count()).isEqualTo(1);
+        assertThat(bottleMemberRepository.count()).isEqualTo(1);
+        assertThat(invitationRepository.count()).isEqualTo(1);
     }
 
     @Test
@@ -164,6 +178,24 @@ class BottleControllerTest {
                 .andExpect(jsonPath("$.title").value("Sealed"))
                 .andExpect(jsonPath("$.opensAt").value("2031-01-01T00:00:00Z"))
                 .andExpect(jsonPath("$.state").value("SEALED"))
+                .andExpect(jsonPath("$.createdByMe").value(true))
+                .andExpect(jsonPath("$.text").doesNotExist());
+    }
+
+    @Test
+    void listMine_includesBottlesIAmAMemberOf() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle teamBottle = saveBottle(lea, "Team bottle", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(teamBottle, mira, Instant.parse("2026-12-02T10:00:00Z")));
+
+        mockMvc.perform(get("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Team bottle"));
+
+        mockMvc.perform(get("/api/bottles/{id}", teamBottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdByMe").value(false))
                 .andExpect(jsonPath("$.text").doesNotExist());
     }
 
@@ -284,6 +316,8 @@ class BottleControllerTest {
         Bottle bottle = bottleRepository.save(new Bottle(title, creator, createdAt));
         Round round = roundRepository.save(new Round(bottle, 1, Instant.parse(writingEndsAt), Instant.parse(opensAt)));
         entryRepository.save(new Entry(round, creator, "Secret text of " + title, createdAt));
+        bottleMemberRepository.save(new BottleMember(bottle, creator, createdAt));
+        invitationRepository.save(new Invitation(bottle, createdAt));
         return bottle;
     }
 
