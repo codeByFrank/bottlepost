@@ -3,6 +3,7 @@ package com.codebyfrank.bottlepost.service;
 import com.codebyfrank.bottlepost.dto.BottleDetailResponse;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
+import com.codebyfrank.bottlepost.dto.EntryResponse;
 import com.codebyfrank.bottlepost.dto.MemberResponse;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
 import com.codebyfrank.bottlepost.model.AppUser;
@@ -115,6 +116,13 @@ public class BottleService {
         Bottle bottle = round.getBottle();
         boolean createdByMe = bottle.getCreator().getGithubId().equals(githubId);
         Set<UUID> authorIds = entryRepository.findAuthorIdsByRound(round);
+        List<EntryResponse> entries = null;
+        if (state == BottleState.OPENED) {
+            entries = entryRepository.findWithAuthorByRound(round).stream()
+                    .map(entry -> new EntryResponse(entry.getAuthor().getDisplayName(),
+                            entry.getAuthor().getGithubId().equals(githubId), entry.getText()))
+                    .toList();
+        }
         List<MemberResponse> members = bottleMemberRepository.findWithUserByBottle(bottle).stream()
                 .map(member -> new MemberResponse(
                         member.getUser().getDisplayName(),
@@ -122,6 +130,6 @@ public class BottleService {
                         authorIds.contains(member.getUser().getId())))
                 .toList();
         return new BottleDetailResponse(bottle.getId(), bottle.getTitle(), round.getWritingEndsAt(),
-                round.getOpensAt(), state, createdByMe, members, text);
+                round.getOpensAt(), state, createdByMe, members, text, entries);
     }
 }

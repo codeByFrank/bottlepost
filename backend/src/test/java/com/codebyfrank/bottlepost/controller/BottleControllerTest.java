@@ -357,8 +357,37 @@ class BottleControllerTest {
                 .andExpect(jsonPath("$.members[0].hasWritten").value(false))
                 .andExpect(jsonPath("$.members[1].hasWritten").value(true))
                 .andExpect(jsonPath("$.text").doesNotExist())
+                .andExpect(jsonPath("$.entries").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         assertThat(leaView).doesNotContain("Secret text");
+    }
+
+    @Test
+    void openedBottle_showsEveryMemberAllEntriesWithAuthors() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Opened team bottle", "2025-06-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2023-12-02T10:00:00Z")));
+        Round round = roundRepository.findAll().getFirst();
+        entryRepository.save(new Entry(round, lea, "Lea's words", Instant.parse("2024-02-01T00:00:00Z")));
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("OPENED"))
+                .andExpect(jsonPath("$.entries.length()").value(2))
+                .andExpect(jsonPath("$.entries[0].authorName").value("Mira Example"))
+                .andExpect(jsonPath("$.entries[0].mine").value(false))
+                .andExpect(jsonPath("$.entries[0].text").value("Secret text of Opened team bottle"))
+                .andExpect(jsonPath("$.entries[1].authorName").value("Lea Example"))
+                .andExpect(jsonPath("$.entries[1].mine").value(true))
+                .andExpect(jsonPath("$.entries[1].text").value("Lea's words"));
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Changing history"}
+                                """))
+                .andExpect(status().isConflict());
     }
 
     private Bottle saveBottle(AppUser creator, String title, String opensAt) {

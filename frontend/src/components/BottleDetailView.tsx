@@ -3,6 +3,7 @@ import { getBottle, type BottleDetail } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
 import EntryEditor from './EntryEditor'
+import EntryList from './EntryList'
 import InviteLink from './InviteLink'
 import MemberList from './MemberList'
 
@@ -55,7 +56,7 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
                     {state.bottle.state === 'OPENED' && (
                         <>
                             <p>Opened on {formatDate(state.bottle.opensAt)}.</p>
-                            <blockquote style={{ whiteSpace: 'pre-wrap' }}>{state.bottle.text}</blockquote>
+                            <EntryList entries={state.bottle.entries ?? []} />
                         </>
                     )}
                     <MemberList members={state.bottle.members} />

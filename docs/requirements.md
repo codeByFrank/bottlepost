@@ -23,7 +23,7 @@ Bottlepost is a time capsule for messages: write now, read on the opening date.
 
 ## Stages after the first version (in this order, as many as fit before the deadline)
 - S1: Groups: the creator invites others with a link; each member writes exactly one entry into the bottle. Members see who has already written, but nobody can read another member's entry before the opening date.
-- S2: Opening: on the opening date, every member can read all entries. Entries can no longer be changed.
+- S2: Opening: on the opening date, every member can read all entries. Entries can no longer be changed. (Entries can already not be changed once the writing period is over.)
 - S3: Demo mode: the clock can be moved forward, so that sealing and opening can be shown live.
 - S4: Writing period: when creating a bottle, the creator chooses how long members can join and edit their entries: 1 day or 1, 2, 3 or 4 weeks. After that the bottle is sealed automatically. The opening date must be after the end of the writing period. (Done before S1, because groups need time to join and write.)
 - S5: Countdown: during the writing period the app shows how long entries can still be edited; while the bottle is sealed it shows how long until the opening date.
