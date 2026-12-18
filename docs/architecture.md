@@ -104,6 +104,7 @@ erDiagram
 | `POST /api/bottles` | Create a bottle (title, text, writing period, opening date after the writing period) |
 | `GET /api/bottles/{id}` | One bottle with its members and who has already written; the own text while `WRITING` and when `OPENED`, never while `SEALED`; never another member's text before the opening date; from the opening date all entries with their authors |
 | `PUT /api/bottles/{id}/entry` | Write or change the own entry, for every member; only while `WRITING`, otherwise `409` |
+| `GET /api/demo`, `POST /api/demo/forward`, `POST /api/demo/reset` | Demo mode only (S3): show, move forward (`ONE_DAY`, `ONE_WEEK`) or reset the clock; `404` when demo mode is off |
 | `GET /api/bottles/{id}/invite` | The invite code; only for the creator |
 | `POST /api/invites/{code}` | Join a bottle; only while `WRITING`, otherwise `409`; joining twice changes nothing |
 
@@ -149,7 +150,7 @@ flowchart LR
 | D3 | GitHub login with a session cookie | No own password handling; everyone in the bootcamp has a GitHub account; an `HttpOnly` cookie cannot be read by scripts. |
 | D4 | State computed from timestamps | No job that must run at a deadline; correct even after the server slept; one method that is easy to test. |
 | D5 | Text and dates belong to a round, not to the bottle | A bottle can later be thrown back for a new round (S10), with all members writing new entries, without rebuilding the database. |
-| D6 | Replaceable clock | Deadlines of years can be tested in seconds, and the demo can move time forward. |
+| D6 | Replaceable clock | Deadlines of years can be tested in seconds, and the demo can move time forward. With `BOTTLEPOST_DEMO_MODE=true` the `Clock` bean is an `AdjustableClock` with an offset; otherwise it is the plain system clock. |
 | D7 | Database schema with Flyway migrations; Hibernate only validates (`ddl-auto=validate`) | Every schema change is a reviewed SQL file and runs the same locally, in tests and in production; Hibernate never changes the database on its own. |
 | D8 | Tests run against a real PostgreSQL with Testcontainers | The tests use the same database as production, so a difference between H2 and PostgreSQL cannot hide a bug. |
 

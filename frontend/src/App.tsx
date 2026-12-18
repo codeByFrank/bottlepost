@@ -4,6 +4,7 @@ import { getMe, LOGIN_URL, logout, type Me } from './api/auth'
 import NewBottleForm from './components/NewBottleForm'
 import BottleList from './components/BottleList'
 import BottleDetailView from './components/BottleDetailView'
+import DemoBanner from './components/DemoBanner'
 import { joinBottle } from './api/bottles'
 import { hasPendingInvite, rememberInviteFromUrl, takePendingInvite } from './invite'
 
@@ -64,6 +65,7 @@ export default function App() {
             )}
             {state.kind === 'loggedIn' && (
                 <>
+                    <DemoBanner onTimeChanged={() => setRefreshKey((key) => key + 1)} />
                     <p>
                         <span>Logged in as {state.me.displayName}. </span>
                         <button type="button" onClick={() => void handleLogout()}>Log out</button>
@@ -80,7 +82,11 @@ export default function App() {
                             <BottleList key={refreshKey} onSelect={setSelectedBottleId} />
                         </>
                     ) : (
-                        <BottleDetailView bottleId={selectedBottleId} onClose={() => setSelectedBottleId(null)} />
+                        <BottleDetailView
+                            key={`${selectedBottleId}-${refreshKey}`}
+                            bottleId={selectedBottleId}
+                            onClose={() => setSelectedBottleId(null)}
+                        />
                     )}
                 </>
             )}
