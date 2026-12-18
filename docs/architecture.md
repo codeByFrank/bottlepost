@@ -46,7 +46,8 @@ stateDiagram-v2
   SEALED --> OPENED: now >= opensAt
 ```
 
-- First version: `writingEndsAt` is the moment of saving, so a new bottle is `SEALED` at once (M2).
+- The creator chooses a writing period of 1 day or 1 to 4 weeks (S4); `writingEndsAt` is the moment of saving plus this period.
+- During `WRITING` the author can read and change their own entry; after that nobody can change it.
 - Because nothing has to happen at a deadline, the app may sleep on Render for days and still show the right state.
 
 ## Data model
@@ -98,8 +99,9 @@ erDiagram
 | `POST /logout` | End the session |
 | `GET /api/me` | The logged-in user |
 | `GET /api/bottles` | Own bottles with title, opening date and state, without text |
-| `POST /api/bottles` | Create a bottle (title, text, opening date in the future) |
-| `GET /api/bottles/{id}` | One bottle; the text only when the state is `OPENED` |
+| `POST /api/bottles` | Create a bottle (title, text, writing period, opening date after the writing period) |
+| `GET /api/bottles/{id}` | One bottle; the own text while `WRITING` and when `OPENED`, never while `SEALED` |
+| `PUT /api/bottles/{id}/entry` | Change the own entry; only while `WRITING`, otherwise `409` |
 
 Errors:
 - Errors are `ProblemDetail` (`application/problem+json`); validation errors list the fields.

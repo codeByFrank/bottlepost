@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -67,17 +68,18 @@ class BottleControllerTest {
     }
 
     @Test
-    void create_withValidInput_returns201WithoutText() throws Exception {
+    void create_withValidInput_returns201OpenForWritingWithoutText() throws Exception {
         mockMvc.perform(post("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "Us in four years", "text": "Dear future us", "opensAt": "2030-01-01T00:00:00Z"}
+                                {"title": "Us in four years", "text": "Dear future us", "writingPeriod": "ONE_WEEK", "opensAt": "2030-01-01T00:00:00Z"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.title").value("Us in four years"))
                 .andExpect(jsonPath("$.opensAt").value("2030-01-01T00:00:00Z"))
-                .andExpect(jsonPath("$.state").value("SEALED"))
+                .andExpect(jsonPath("$.writingEndsAt").exists())
+                .andExpect(jsonPath("$.state").value("WRITING"))
                 .andExpect(jsonPath("$.text").doesNotExist());
 
         assertThat(bottleRepository.count()).isEqualTo(1);
@@ -86,7 +88,7 @@ class BottleControllerTest {
     }
 
     @Test
-    void create_withBlankTitleAndMissingDate_returns400WithFieldErrors() throws Exception {
+    void create_withBlankTitleAndMissingPeriodAndDate_returns400WithFieldErrors() throws Exception {
         mockMvc.perform(post("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -94,6 +96,7 @@ class BottleControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.title").exists())
+                .andExpect(jsonPath("$.errors.writingPeriod").value("Please choose a writing period."))
                 .andExpect(jsonPath("$.errors.opensAt").exists());
 
         assertThat(bottleRepository.count()).isZero();
@@ -104,10 +107,10 @@ class BottleControllerTest {
         mockMvc.perform(post("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "Too late", "text": "Text", "opensAt": "2020-01-01T00:00:00Z"}
+                                {"title": "Too late", "text": "Text", "writingPeriod": "ONE_DAY", "opensAt": "2020-01-01T00:00:00Z"}
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.opensAt").value("The opening date must be in the future."));
+                .andExpect(jsonPath("$.errors.opensAt").value("The opening date must be after the end of the writing period."));
     }
 
     @Test
@@ -115,7 +118,7 @@ class BottleControllerTest {
         mockMvc.perform(post("/api/bottles").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "Title", "text": "Text", "opensAt": "2030-01-01T00:00:00Z"}
+                                {"title": "Title", "text": "Text", "writingPeriod": "ONE_DAY", "opensAt": "2030-01-01T00:00:00Z"}
                                 """))
                 .andExpect(status().isUnauthorized());
     }
@@ -198,10 +201,88 @@ class BottleControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void get_duringTheWritingPeriod_showsTheOwnText() throws Exception {
+        Bottle bottle = saveBottle(mira, "Still writing", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("WRITING"))
+                .andExpect(jsonPath("$.writingEndsAt").value("2030-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.text").value("Secret text of Still writing"));
+    }
+
+    @Test
+    void updateEntry_duringTheWritingPeriod_savesTheNewText() throws Exception {
+        Bottle bottle = saveBottle(mira, "Still writing", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Changed my mind"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("WRITING"))
+                .andExpect(jsonPath("$.text").value("Changed my mind"));
+
+        assertThat(entryRepository.findAll()).extracting(Entry::getText).containsExactly("Changed my mind");
+    }
+
+    @Test
+    void updateEntry_afterTheWritingPeriod_returns409() throws Exception {
+        Bottle bottle = saveBottle(mira, "Sealed", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Too late"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("The writing period is over. The entry can no longer be changed."));
+
+        assertThat(entryRepository.findAll()).extracting(Entry::getText).containsExactly("Secret text of Sealed");
+    }
+
+    @Test
+    void updateEntry_withBlankText_returns400() throws Exception {
+        Bottle bottle = saveBottle(mira, "Still writing", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": " "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.text").value("Please write a message."));
+    }
+
+    @Test
+    void updateEntry_onABottleOfAnotherUser_returns404() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(lea, "Lea's bottle", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Not mine"}
+                                """))
+                .andExpect(status().isNotFound());
+
+        assertThat(entryRepository.findAll()).extracting(Entry::getText).containsExactly("Secret text of Lea's bottle");
+    }
+
     private Bottle saveBottle(AppUser creator, String title, String opensAt) {
+        return saveBottle(creator, title, "2024-01-01T00:00:00Z", opensAt);
+    }
+
+    private Bottle saveBottle(AppUser creator, String title, String writingEndsAt, String opensAt) {
         Instant createdAt = Instant.parse("2024-01-01T00:00:00Z");
         Bottle bottle = bottleRepository.save(new Bottle(title, creator, createdAt));
-        Round round = roundRepository.save(new Round(bottle, 1, createdAt, Instant.parse(opensAt)));
+        Round round = roundRepository.save(new Round(bottle, 1, Instant.parse(writingEndsAt), Instant.parse(opensAt)));
         entryRepository.save(new Entry(round, creator, "Secret text of " + title, createdAt));
         return bottle;
     }

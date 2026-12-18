@@ -36,15 +36,15 @@ public class BottleService {
 
     @Transactional
     public BottleResponse create(String githubId, CreateBottleRequest request) {
-        AppUser creator = appUserRepository.findByGithubId(githubId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        AppUser creator = findUser(githubId);
         Instant now = Instant.now(clock);
-        if (!request.opensAt().isAfter(now)) {
-            throw new InvalidFieldException("opensAt", "The opening date must be in the future.");
+        Instant writingEndsAt = now.plus(request.writingPeriod().getDuration());
+        if (!request.opensAt().isAfter(writingEndsAt)) {
+            throw new InvalidFieldException("opensAt", "The opening date must be after the end of the writing period.");
         }
 
         Bottle bottle = bottleRepository.save(new Bottle(request.title().strip(), creator, now));
-        Round round = roundRepository.save(new Round(bottle, 1, now, request.opensAt()));
+        Round round = roundRepository.save(new Round(bottle, 1, writingEndsAt, request.opensAt()));
         entryRepository.save(new Entry(round, creator, request.text(), now));
 
         return toResponse(round, now);
@@ -60,21 +60,52 @@ public class BottleService {
 
     @Transactional(readOnly = true)
     public BottleDetailResponse get(String githubId, UUID bottleId) {
-        Round round = roundRepository.findFirstRoundOfOwnBottle(bottleId, githubId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bottle not found."));
+        Round round = findOwnFirstRound(bottleId, githubId);
         BottleState state = round.stateAt(Instant.now(clock));
         String text = null;
-        if (state == BottleState.OPENED) {
+        if (state != BottleState.SEALED) {
             text = entryRepository.findByRoundAndAuthor_GithubId(round, githubId)
                     .map(Entry::getText)
                     .orElse(null);
         }
-        Bottle bottle = round.getBottle();
-        return new BottleDetailResponse(bottle.getId(), bottle.getTitle(), round.getOpensAt(), state, text);
+        return toDetail(round, state, text);
+    }
+
+    @Transactional
+    public BottleDetailResponse updateEntry(String githubId, UUID bottleId, String text) {
+        Round round = findOwnFirstRound(bottleId, githubId);
+        Instant now = Instant.now(clock);
+        BottleState state = round.stateAt(now);
+        if (state != BottleState.WRITING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The writing period is over. The entry can no longer be changed.");
+        }
+        Entry entry = entryRepository.findByRoundAndAuthor_GithubId(round, githubId)
+                .orElseGet(() -> new Entry(round, findUser(githubId), text, now));
+        entry.changeText(text, now);
+        entryRepository.save(entry);
+        return toDetail(round, state, text);
+    }
+
+    private AppUser findUser(String githubId) {
+        return appUserRepository.findByGithubId(githubId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    private Round findOwnFirstRound(UUID bottleId, String githubId) {
+        return roundRepository.findFirstRoundOfOwnBottle(bottleId, githubId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bottle not found."));
     }
 
     private static BottleResponse toResponse(Round round, Instant now) {
         Bottle bottle = round.getBottle();
-        return new BottleResponse(bottle.getId(), bottle.getTitle(), round.getOpensAt(), round.stateAt(now));
+        return new BottleResponse(bottle.getId(), bottle.getTitle(), round.getWritingEndsAt(), round.getOpensAt(),
+                round.stateAt(now));
+    }
+
+    private static BottleDetailResponse toDetail(Round round, BottleState state, String text) {
+        Bottle bottle = round.getBottle();
+        return new BottleDetailResponse(bottle.getId(), bottle.getTitle(), round.getWritingEndsAt(),
+                round.getOpensAt(), state, text);
     }
 }

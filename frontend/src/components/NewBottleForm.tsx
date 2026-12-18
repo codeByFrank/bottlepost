@@ -1,14 +1,16 @@
 import { useState, type SubmitEvent } from 'react'
-import { createBottle, type Bottle } from '../api/bottles'
+import { createBottle, WRITING_PERIODS, type Bottle, type WritingPeriod } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
+import { formatDateTime } from '../format'
 
 type NewBottleFormProps = {
     onCreated?: (bottle: Bottle) => void
 }
 
-function tomorrow(): string {
+function firstOpeningDay(writingPeriod: WritingPeriod): string {
+    const days = WRITING_PERIODS.find((period) => period.value === writingPeriod)?.days ?? 1
     const date = new Date()
-    date.setDate(date.getDate() + 1)
+    date.setDate(date.getDate() + days + 1)
     const month = String(date.getMonth() + 1).padStart(2, '0')
     const day = String(date.getDate()).padStart(2, '0')
     return `${date.getFullYear()}-${month}-${day}`
@@ -21,6 +23,7 @@ function startOfDayInBrowserTimeZone(date: string): string {
 export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps>) {
     const [title, setTitle] = useState('')
     const [text, setText] = useState('')
+    const [writingPeriod, setWritingPeriod] = useState<WritingPeriod>('ONE_WEEK')
     const [openingDate, setOpeningDate] = useState('')
     const [saving, setSaving] = useState(false)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -37,6 +40,7 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
             const bottle = await createBottle({
                 title,
                 text,
+                writingPeriod,
                 opensAt: openingDate ? startOfDayInBrowserTimeZone(openingDate) : '',
             })
             setCreated(bottle)
@@ -72,11 +76,25 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
             </p>
 
             <p>
+                <label htmlFor="writingPeriod">Open for writing</label>
+                <select
+                    id="writingPeriod"
+                    value={writingPeriod}
+                    onChange={(event) => setWritingPeriod(event.target.value as WritingPeriod)}
+                >
+                    {WRITING_PERIODS.map((period) => (
+                        <option key={period.value} value={period.value}>{period.label}</option>
+                    ))}
+                </select>
+                {fieldErrors.writingPeriod && <span role="alert">{fieldErrors.writingPeriod}</span>}
+            </p>
+
+            <p>
                 <label htmlFor="openingDate">Opening date</label>
                 <input
                     id="openingDate"
                     type="date"
-                    min={tomorrow()}
+                    min={firstOpeningDay(writingPeriod)}
                     value={openingDate}
                     onChange={(event) => setOpeningDate(event.target.value)}
                 />
@@ -90,7 +108,7 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
             {error && <p role="alert">{error}</p>}
             {created && (
                 <p role="status">
-                    “{created.title}” is sealed until {new Date(created.opensAt).toLocaleDateString()}.
+                    “{created.title}” is open for writing until {formatDateTime(created.writingEndsAt)}.
                 </p>
             )}
         </form>
