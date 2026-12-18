@@ -23,6 +23,6 @@ class DatabaseMigrationTest {
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
                 String.class);
 
-        assertThat(tables).contains("app_user", "bottle", "round", "entry");
+        assertThat(tables).contains("app_user", "bottle", "round", "entry", "bottle_member", "invitation");
     }
 }

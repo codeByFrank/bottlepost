@@ -88,7 +88,8 @@ erDiagram
 - A bottle has one or more rounds; the first version creates exactly one.
 - The text of the first version is an entry written by the creator in round 1.
 - The user table is called `app_user`, because `user` is a reserved word in PostgreSQL.
-- Members and invitations (S1) are added later as their own table; the existing tables stay as they are.
+- Members and invitations (S1) have their own tables `bottle_member` and `invitation` (migration `V2`); the existing tables stay as they are. The creator is the first member. An invite code is 32 random hex characters from `UUID.randomUUID()` (122 random bits).
+- Who may see a bottle is decided by membership: list and detail only return bottles the user is a member of.
 - All times are stored in UTC and converted to the browser's time zone only in the frontend.
 
 ## API (first version)
@@ -98,10 +99,12 @@ erDiagram
 | `GET /oauth2/authorization/github` | Start the GitHub login |
 | `POST /logout` | End the session |
 | `GET /api/me` | The logged-in user |
-| `GET /api/bottles` | Own bottles with title, opening date and state, without text |
+| `GET /api/bottles` | Bottles I am a member of, with title, writing end, opening date and state, without text |
 | `POST /api/bottles` | Create a bottle (title, text, writing period, opening date after the writing period) |
 | `GET /api/bottles/{id}` | One bottle; the own text while `WRITING` and when `OPENED`, never while `SEALED` |
 | `PUT /api/bottles/{id}/entry` | Change the own entry; only while `WRITING`, otherwise `409` |
+| `GET /api/bottles/{id}/invite` | The invite code; only for the creator |
+| `POST /api/invites/{code}` | Join a bottle; only while `WRITING`, otherwise `409`; joining twice changes nothing |
 
 Errors:
 - Errors are `ProblemDetail` (`application/problem+json`); validation errors list the fields.

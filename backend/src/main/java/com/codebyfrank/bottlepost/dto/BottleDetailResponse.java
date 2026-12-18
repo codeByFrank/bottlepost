@@ -8,5 +8,5 @@ import java.util.UUID;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record BottleDetailResponse(UUID id, String title, Instant writingEndsAt, Instant opensAt, BottleState state,
-                                   String text) {
+                                   boolean createdByMe, String text) {
 }

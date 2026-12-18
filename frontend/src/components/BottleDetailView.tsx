@@ -3,6 +3,7 @@ import { getBottle, type BottleDetail } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
 import EntryEditor from './EntryEditor'
+import InviteLink from './InviteLink'
 
 type BottleDetailViewProps = {
     bottleId: string
@@ -36,11 +37,18 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
                                 Open for writing until {formatDateTime(state.bottle.writingEndsAt)}. After that it is
                                 sealed until {formatDate(state.bottle.opensAt)}, and nobody can read it, not even you.
                             </p>
-                            <EntryEditor
-                                bottleId={state.bottle.id}
-                                initialText={state.bottle.text ?? ''}
-                                onSaved={(bottle) => setState({ kind: 'loaded', bottle })}
-                            />
+                            {state.bottle.createdByMe ? (
+                                <>
+                                    <EntryEditor
+                                        bottleId={state.bottle.id}
+                                        initialText={state.bottle.text ?? ''}
+                                        onSaved={(bottle) => setState({ kind: 'loaded', bottle })}
+                                    />
+                                    <InviteLink bottleId={state.bottle.id} />
+                                </>
+                            ) : (
+                                <p>You are a member of this bottle.</p>
+                            )}
                         </>
                     )}
                     {state.bottle.state === 'SEALED' && (
