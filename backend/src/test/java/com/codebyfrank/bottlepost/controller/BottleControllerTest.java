@@ -307,6 +307,60 @@ class BottleControllerTest {
         assertThat(entryRepository.findAll()).extracting(Entry::getText).containsExactly("Secret text of Lea's bottle");
     }
 
+    @Test
+    void memberWritesOwnEntry_andNobodySeesTheOtherText() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Team bottle", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2026-12-02T10:00:00Z")));
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Lea's secret"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("Lea's secret"))
+                .andExpect(jsonPath("$.members[1].displayName").value("Lea Example"))
+                .andExpect(jsonPath("$.members[1].me").value(true))
+                .andExpect(jsonPath("$.members[1].hasWritten").value(true));
+
+        String miraView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("Secret text of Team bottle"))
+                .andExpect(jsonPath("$.members.length()").value(2))
+                .andExpect(jsonPath("$.members[0].displayName").value("Mira Example"))
+                .andExpect(jsonPath("$.members[0].me").value(true))
+                .andExpect(jsonPath("$.members[0].hasWritten").value(true))
+                .andExpect(jsonPath("$.members[1].hasWritten").value(true))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(miraView).doesNotContain("Lea's secret");
+
+        String leaView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(leaView).doesNotContain("Secret text of Team bottle");
+    }
+
+    @Test
+    void sealedBottle_showsWhoHasWritten_butNoText() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Sealed team bottle", "2031-01-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2023-12-02T10:00:00Z")));
+
+        String leaView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("SEALED"))
+                .andExpect(jsonPath("$.members[0].hasWritten").value(false))
+                .andExpect(jsonPath("$.members[1].hasWritten").value(true))
+                .andExpect(jsonPath("$.text").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(leaView).doesNotContain("Secret text");
+    }
+
     private Bottle saveBottle(AppUser creator, String title, String opensAt) {
         return saveBottle(creator, title, "2024-01-01T00:00:00Z", opensAt);
     }
@@ -322,9 +376,13 @@ class BottleControllerTest {
     }
 
     private static OAuth2User gitHubUser() {
+        return user(GITHUB_ID);
+    }
+
+    private static OAuth2User user(String githubId) {
         return new DefaultOAuth2User(
                 AuthorityUtils.createAuthorityList("OAUTH2_USER"),
-                Map.of("id", GITHUB_ID, "login", "mira-example"),
+                Map.of("id", githubId, "login", "user-" + githubId),
                 "id");
     }
 }

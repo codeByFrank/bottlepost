@@ -3,6 +3,7 @@ package com.codebyfrank.bottlepost.service;
 import com.codebyfrank.bottlepost.dto.BottleDetailResponse;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
+import com.codebyfrank.bottlepost.dto.MemberResponse;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
 import com.codebyfrank.bottlepost.model.AppUser;
 import com.codebyfrank.bottlepost.model.Bottle;
@@ -26,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -68,8 +70,7 @@ public class BottleService {
 
     @Transactional(readOnly = true)
     public BottleDetailResponse get(String githubId, UUID bottleId) {
-        Round round = roundRepository.findFirstRoundOfMemberBottle(bottleId, githubId)
-                .orElseThrow(BottleService::bottleNotFound);
+        Round round = findMemberFirstRound(bottleId, githubId);
         BottleState state = round.stateAt(Instant.now(clock));
         String text = null;
         if (state != BottleState.SEALED) {
@@ -77,13 +78,12 @@ public class BottleService {
                     .map(Entry::getText)
                     .orElse(null);
         }
-        boolean createdByMe = round.getBottle().getCreator().getGithubId().equals(githubId);
-        return toDetail(round, state, createdByMe, text);
+        return toDetail(round, state, githubId, text);
     }
 
     @Transactional
     public BottleDetailResponse updateEntry(String githubId, UUID bottleId, String text) {
-        Round round = findOwnFirstRound(bottleId, githubId);
+        Round round = findMemberFirstRound(bottleId, githubId);
         Instant now = Instant.now(clock);
         BottleState state = round.stateAt(now);
         if (state != BottleState.WRITING) {
@@ -94,7 +94,7 @@ public class BottleService {
                 .orElseGet(() -> new Entry(round, findUser(githubId), text, now));
         entry.changeText(text, now);
         entryRepository.save(entry);
-        return toDetail(round, state, true, text);
+        return toDetail(round, state, githubId, text);
     }
 
     private AppUser findUser(String githubId) {
@@ -102,8 +102,8 @@ public class BottleService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
-    private Round findOwnFirstRound(UUID bottleId, String githubId) {
-        return roundRepository.findFirstRoundOfOwnBottle(bottleId, githubId)
+    private Round findMemberFirstRound(UUID bottleId, String githubId) {
+        return roundRepository.findFirstRoundOfMemberBottle(bottleId, githubId)
                 .orElseThrow(BottleService::bottleNotFound);
     }
 
@@ -111,9 +111,17 @@ public class BottleService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Bottle not found.");
     }
 
-    private static BottleDetailResponse toDetail(Round round, BottleState state, boolean createdByMe, String text) {
+    private BottleDetailResponse toDetail(Round round, BottleState state, String githubId, String text) {
         Bottle bottle = round.getBottle();
+        boolean createdByMe = bottle.getCreator().getGithubId().equals(githubId);
+        Set<UUID> authorIds = entryRepository.findAuthorIdsByRound(round);
+        List<MemberResponse> members = bottleMemberRepository.findWithUserByBottle(bottle).stream()
+                .map(member -> new MemberResponse(
+                        member.getUser().getDisplayName(),
+                        member.getUser().getGithubId().equals(githubId),
+                        authorIds.contains(member.getUser().getId())))
+                .toList();
         return new BottleDetailResponse(bottle.getId(), bottle.getTitle(), round.getWritingEndsAt(),
-                round.getOpensAt(), state, createdByMe, text);
+                round.getOpensAt(), state, createdByMe, members, text);
     }
 }

@@ -4,6 +4,7 @@ import { getErrorMessage } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
 import EntryEditor from './EntryEditor'
 import InviteLink from './InviteLink'
+import MemberList from './MemberList'
 
 type BottleDetailViewProps = {
     bottleId: string
@@ -37,18 +38,12 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
                                 Open for writing until {formatDateTime(state.bottle.writingEndsAt)}. After that it is
                                 sealed until {formatDate(state.bottle.opensAt)}, and nobody can read it, not even you.
                             </p>
-                            {state.bottle.createdByMe ? (
-                                <>
-                                    <EntryEditor
-                                        bottleId={state.bottle.id}
-                                        initialText={state.bottle.text ?? ''}
-                                        onSaved={(bottle) => setState({ kind: 'loaded', bottle })}
-                                    />
-                                    <InviteLink bottleId={state.bottle.id} />
-                                </>
-                            ) : (
-                                <p>You are a member of this bottle.</p>
-                            )}
+                            <EntryEditor
+                                bottleId={state.bottle.id}
+                                initialText={state.bottle.text ?? ''}
+                                onSaved={(bottle) => setState({ kind: 'loaded', bottle })}
+                            />
+                            {state.bottle.createdByMe && <InviteLink bottleId={state.bottle.id} />}
                         </>
                     )}
                     {state.bottle.state === 'SEALED' && (
@@ -63,6 +58,7 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
                             <blockquote style={{ whiteSpace: 'pre-wrap' }}>{state.bottle.text}</blockquote>
                         </>
                     )}
+                    <MemberList members={state.bottle.members} />
                 </>
             )}
             <button type="button" onClick={onClose}>Back to my bottles</button>

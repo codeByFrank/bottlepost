@@ -20,8 +20,15 @@ export type Bottle = {
     state: BottleState
 }
 
+export type Member = {
+    displayName: string
+    me: boolean
+    hasWritten: boolean
+}
+
 export type BottleDetail = Bottle & {
     createdByMe: boolean
+    members: Member[]
     text?: string
 }
 

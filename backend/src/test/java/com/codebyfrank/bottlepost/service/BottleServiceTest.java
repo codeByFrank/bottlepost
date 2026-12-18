@@ -3,6 +3,7 @@ package com.codebyfrank.bottlepost.service;
 import com.codebyfrank.bottlepost.dto.BottleDetailResponse;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
+import com.codebyfrank.bottlepost.dto.MemberResponse;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
 import com.codebyfrank.bottlepost.model.*;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
@@ -23,6 +24,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -224,6 +226,35 @@ class BottleServiceTest {
         assertThatThrownBy(() -> service.updateEntry("1001", bottleId, "Too late"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        verify(entryRepository, never()).save(any());
+    }
+
+    @Test
+    void get_listsTheMembersAndWhoHasWritten_withoutTheirTexts() {
+        AppUser lea = new AppUser("2002", "Lea Example", NOW);
+        Round round = ownRound(NOW.plusSeconds(1), NOW.plusSeconds(86400));
+        Bottle bottle = round.getBottle();
+        when(bottleMemberRepository.findWithUserByBottle(bottle)).thenReturn(List.of(
+                new BottleMember(bottle, MIRA, NOW.minusSeconds(86400)),
+                new BottleMember(bottle, lea, NOW.minusSeconds(3600))));
+        when(entryRepository.findAuthorIdsByRound(round)).thenReturn(Set.of(MIRA.getId()));
+
+        BottleDetailResponse response = service.get("1001", bottle.getId());
+
+        assertThat(response.members()).containsExactly(
+                new MemberResponse("Mira Example", true, true),
+                new MemberResponse("Lea Example", false, false));
+        assertThat(response.text()).isEqualTo("Dear future us");
+    }
+
+    @Test
+    void updateEntry_asNonMember_isNotFound() {
+        UUID bottleId = UUID.randomUUID();
+        when(roundRepository.findFirstRoundOfMemberBottle(bottleId, "1001")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.updateEntry("1001", bottleId, "Hello"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verify(entryRepository, never()).save(any());
     }
 
