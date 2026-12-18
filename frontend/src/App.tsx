@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { getErrorMessage } from './api/client'
 import { getMe, LOGIN_URL, logout, type Me } from './api/auth'
 import NewBottleForm from './components/NewBottleForm'
+import BottleList from './components/BottleList'
+import BottleDetailView from './components/BottleDetailView'
 
 type State =
     | { kind: 'loading' }
@@ -11,6 +13,8 @@ type State =
 
 export default function App() {
     const [state, setState] = useState<State>({ kind: 'loading' })
+    const [refreshKey, setRefreshKey] = useState(0)
+    const [selectedBottleId, setSelectedBottleId] = useState<string | null>(null)
 
     useEffect(() => {
         void getMe()
@@ -21,6 +25,7 @@ export default function App() {
     async function handleLogout() {
         try {
             await logout()
+            setSelectedBottleId(null)
             setState({ kind: 'loggedOut' })
         } catch (error) {
             setState({ kind: 'error', message: getErrorMessage(error) })
@@ -39,7 +44,14 @@ export default function App() {
                         <span>Logged in as {state.me.displayName}. </span>
                         <button type="button" onClick={() => void handleLogout()}>Log out</button>
                     </p>
-                    <NewBottleForm />
+                    {selectedBottleId === null ? (
+                        <>
+                            <NewBottleForm onCreated={() => setRefreshKey((key) => key + 1)} />
+                            <BottleList key={refreshKey} onSelect={setSelectedBottleId} />
+                        </>
+                    ) : (
+                        <BottleDetailView bottleId={selectedBottleId} onClose={() => setSelectedBottleId(null)} />
+                    )}
                 </>
             )}
             {state.kind === 'error' && <p role="alert">{state.message}</p>}

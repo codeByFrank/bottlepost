@@ -50,7 +50,9 @@ Check that it runs: http://localhost:5173 shows "Server status: ok".
 
 ## How I worked
 
-I designed and wrote this project myself. I used Claude as a tutor and reviewer: to question my decisions, explain concepts and review my pull requests.
+I designed this project and wrote its foundation and first features myself. I used Claude as a tutor and reviewer: to question my decisions, explain concepts and review my pull requests.
+
+From ticket #19 on I also work with agentic coding, which is part of my bootcamp: Claude implements a ticket on a branch, and I review every change, have it explained, run the checks and open the pull request myself.
 
 ---
 

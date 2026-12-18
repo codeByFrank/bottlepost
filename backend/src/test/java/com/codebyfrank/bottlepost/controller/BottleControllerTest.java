@@ -17,9 +17,14 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.test.web.servlet.MockMvc;
+import com.codebyfrank.bottlepost.model.Bottle;
+import com.codebyfrank.bottlepost.model.Entry;
+import com.codebyfrank.bottlepost.model.Round;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -50,13 +55,15 @@ class BottleControllerTest {
     @Autowired
     private EntryRepository entryRepository;
 
+    private AppUser mira;
+
     @BeforeEach
     void setUp() {
         entryRepository.deleteAll();
         roundRepository.deleteAll();
         bottleRepository.deleteAll();
         appUserRepository.deleteAll();
-        appUserRepository.save(new AppUser(GITHUB_ID, "Mira Example", Instant.parse("2026-12-01T10:00:00Z")));
+        mira = appUserRepository.save(new AppUser(GITHUB_ID, "Mira Example", Instant.parse("2026-12-01T10:00:00Z")));
     }
 
     @Test
@@ -111,6 +118,92 @@ class BottleControllerTest {
                                 {"title": "Title", "text": "Text", "opensAt": "2030-01-01T00:00:00Z"}
                                 """))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void listMine_returnsOnlyOwnBottles_sortedByOpeningDate_withoutText() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        saveBottle(mira, "Later", "2031-01-01T00:00:00Z");
+        saveBottle(mira, "Already open", "2025-06-01T00:00:00Z");
+        saveBottle(lea, "Not mine", "2030-01-01T00:00:00Z");
+
+        mockMvc.perform(get("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].title").value("Already open"))
+                .andExpect(jsonPath("$[0].state").value("OPENED"))
+                .andExpect(jsonPath("$[1].title").value("Later"))
+                .andExpect(jsonPath("$[1].state").value("SEALED"))
+                .andExpect(jsonPath("$[0].text").doesNotExist())
+                .andExpect(jsonPath("$[1].text").doesNotExist());
+    }
+
+    @Test
+    void listMine_withoutBottles_returnsEmptyList() throws Exception {
+        mockMvc.perform(get("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void listMine_withoutLogin_returns401() throws Exception {
+        mockMvc.perform(get("/api/bottles"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void get_sealedBottle_hasNoTextFieldAtAll() throws Exception {
+        Bottle bottle = saveBottle(mira, "Sealed", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(bottle.getId().toString()))
+                .andExpect(jsonPath("$.title").value("Sealed"))
+                .andExpect(jsonPath("$.opensAt").value("2031-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.state").value("SEALED"))
+                .andExpect(jsonPath("$.text").doesNotExist());
+    }
+
+    @Test
+    void get_openedBottle_containsTheText() throws Exception {
+        Bottle bottle = saveBottle(mira, "Opened", "2025-06-01T00:00:00Z");
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("OPENED"))
+                .andExpect(jsonPath("$.text").value("Secret text of Opened"));
+    }
+
+    @Test
+    void get_bottleOfAnotherUser_returns404WithoutText() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(lea, "Lea's opened bottle", "2025-06-01T00:00:00Z");
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.text").doesNotExist())
+                .andExpect(jsonPath("$.title").value("Not Found"))
+                .andExpect(jsonPath("$.detail").value("Bottle not found."));
+    }
+
+    @Test
+    void get_unknownBottle_returns404() throws Exception {
+        mockMvc.perform(get("/api/bottles/{id}", UUID.randomUUID()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void get_withoutLogin_returns401() throws Exception {
+        mockMvc.perform(get("/api/bottles/{id}", UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private Bottle saveBottle(AppUser creator, String title, String opensAt) {
+        Instant createdAt = Instant.parse("2024-01-01T00:00:00Z");
+        Bottle bottle = bottleRepository.save(new Bottle(title, creator, createdAt));
+        Round round = roundRepository.save(new Round(bottle, 1, createdAt, Instant.parse(opensAt)));
+        entryRepository.save(new Entry(round, creator, "Secret text of " + title, createdAt));
+        return bottle;
     }
 
     private static OAuth2User gitHubUser() {

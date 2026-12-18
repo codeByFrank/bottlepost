@@ -1,12 +1,10 @@
 package com.codebyfrank.bottlepost.service;
 
+import com.codebyfrank.bottlepost.dto.BottleDetailResponse;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
-import com.codebyfrank.bottlepost.model.AppUser;
-import com.codebyfrank.bottlepost.model.BottleState;
-import com.codebyfrank.bottlepost.model.Entry;
-import com.codebyfrank.bottlepost.model.Round;
+import com.codebyfrank.bottlepost.model.*;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
 import com.codebyfrank.bottlepost.repository.BottleRepository;
 import com.codebyfrank.bottlepost.repository.EntryRepository;
@@ -14,11 +12,15 @@ import com.codebyfrank.bottlepost.repository.RoundRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -78,5 +80,71 @@ class BottleServiceTest {
                 .isInstanceOf(InvalidFieldException.class)
                 .hasMessageContaining("future");
         verify(bottleRepository, never()).save(any());
+    }
+
+    @Test
+    void listMine_computesTheStateOfEachBottleWithTheClock() {
+        Bottle past = new Bottle("Last year", MIRA, NOW.minusSeconds(400 * 86400L));
+        Bottle future = new Bottle("Next year", MIRA, NOW);
+        when(roundRepository.findFirstRoundsOfCreator("1001")).thenReturn(List.of(
+                new Round(past, 1, NOW.minusSeconds(400 * 86400L), NOW.minusSeconds(1)),
+                new Round(future, 1, NOW, NOW.plusSeconds(365 * 86400L))));
+
+        List<BottleResponse> bottles = service.listMine("1001");
+
+        assertThat(bottles).extracting(BottleResponse::title).containsExactly("Last year", "Next year");
+        assertThat(bottles).extracting(BottleResponse::state)
+                .containsExactly(BottleState.OPENED, BottleState.SEALED);
+    }
+
+    @Test
+    void get_oneSecondBeforeOpening_isSealedAndDoesNotLoadTheText() {
+        Round round = ownRoundOpeningAt(NOW.plusSeconds(1));
+
+        BottleDetailResponse response = service.get("1001", round.getBottle().getId());
+
+        assertThat(response.state()).isEqualTo(BottleState.SEALED);
+        assertThat(response.text()).isNull();
+        verify(entryRepository, never()).findByRoundAndAuthor_GithubId(any(), any());
+    }
+
+    @Test
+    void get_exactlyAtOpening_isOpenedWithText() {
+        Round round = ownRoundOpeningAt(NOW);
+
+        BottleDetailResponse response = service.get("1001", round.getBottle().getId());
+
+        assertThat(response.state()).isEqualTo(BottleState.OPENED);
+        assertThat(response.text()).isEqualTo("Dear future us");
+    }
+
+    @Test
+    void get_afterOpening_isOpenedWithText() {
+        Round round = ownRoundOpeningAt(NOW.minusSeconds(1));
+
+        BottleDetailResponse response = service.get("1001", round.getBottle().getId());
+
+        assertThat(response.state()).isEqualTo(BottleState.OPENED);
+        assertThat(response.text()).isEqualTo("Dear future us");
+        assertThat(response.title()).isEqualTo("Letter to myself");
+    }
+
+    @Test
+    void get_bottleThatIsNotOwnOrDoesNotExist_isNotFound() {
+        UUID bottleId = UUID.randomUUID();
+        when(roundRepository.findFirstRoundOfOwnBottle(bottleId, "1001")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get("1001", bottleId))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    private Round ownRoundOpeningAt(Instant opensAt) {
+        Bottle bottle = new Bottle("Letter to myself", MIRA, NOW.minusSeconds(86400));
+        Round round = new Round(bottle, 1, NOW.minusSeconds(86400), opensAt);
+        when(roundRepository.findFirstRoundOfOwnBottle(bottle.getId(), "1001")).thenReturn(Optional.of(round));
+        when(entryRepository.findByRoundAndAuthor_GithubId(round, "1001"))
+                .thenReturn(Optional.of(new Entry(round, MIRA, "Dear future us", NOW.minusSeconds(86400))));
+        return round;
     }
 }
