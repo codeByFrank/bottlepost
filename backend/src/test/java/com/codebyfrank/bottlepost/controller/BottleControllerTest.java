@@ -3,8 +3,10 @@ package com.codebyfrank.bottlepost.controller;
 import com.codebyfrank.bottlepost.TestcontainersConfiguration;
 import com.codebyfrank.bottlepost.model.AppUser;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
+import com.codebyfrank.bottlepost.repository.BottleMemberRepository;
 import com.codebyfrank.bottlepost.repository.BottleRepository;
 import com.codebyfrank.bottlepost.repository.EntryRepository;
+import com.codebyfrank.bottlepost.repository.InvitationRepository;
 import com.codebyfrank.bottlepost.repository.RoundRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,8 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.test.web.servlet.MockMvc;
 import com.codebyfrank.bottlepost.model.Bottle;
+import com.codebyfrank.bottlepost.model.BottleMember;
+import com.codebyfrank.bottlepost.model.Invitation;
 import com.codebyfrank.bottlepost.model.Entry;
 import com.codebyfrank.bottlepost.model.Round;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -56,10 +60,18 @@ class BottleControllerTest {
     @Autowired
     private EntryRepository entryRepository;
 
+    @Autowired
+    private BottleMemberRepository bottleMemberRepository;
+
+    @Autowired
+    private InvitationRepository invitationRepository;
+
     private AppUser mira;
 
     @BeforeEach
     void setUp() {
+        invitationRepository.deleteAll();
+        bottleMemberRepository.deleteAll();
         entryRepository.deleteAll();
         roundRepository.deleteAll();
         bottleRepository.deleteAll();
@@ -85,6 +97,8 @@ class BottleControllerTest {
         assertThat(bottleRepository.count()).isEqualTo(1);
         assertThat(roundRepository.count()).isEqualTo(1);
         assertThat(entryRepository.count()).isEqualTo(1);
+        assertThat(bottleMemberRepository.count()).isEqualTo(1);
+        assertThat(invitationRepository.count()).isEqualTo(1);
     }
 
     @Test
@@ -164,6 +178,24 @@ class BottleControllerTest {
                 .andExpect(jsonPath("$.title").value("Sealed"))
                 .andExpect(jsonPath("$.opensAt").value("2031-01-01T00:00:00Z"))
                 .andExpect(jsonPath("$.state").value("SEALED"))
+                .andExpect(jsonPath("$.createdByMe").value(true))
+                .andExpect(jsonPath("$.text").doesNotExist());
+    }
+
+    @Test
+    void listMine_includesBottlesIAmAMemberOf() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle teamBottle = saveBottle(lea, "Team bottle", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(teamBottle, mira, Instant.parse("2026-12-02T10:00:00Z")));
+
+        mockMvc.perform(get("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Team bottle"));
+
+        mockMvc.perform(get("/api/bottles/{id}", teamBottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdByMe").value(false))
                 .andExpect(jsonPath("$.text").doesNotExist());
     }
 
@@ -275,6 +307,89 @@ class BottleControllerTest {
         assertThat(entryRepository.findAll()).extracting(Entry::getText).containsExactly("Secret text of Lea's bottle");
     }
 
+    @Test
+    void memberWritesOwnEntry_andNobodySeesTheOtherText() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Team bottle", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2026-12-02T10:00:00Z")));
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Lea's secret"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("Lea's secret"))
+                .andExpect(jsonPath("$.members[1].displayName").value("Lea Example"))
+                .andExpect(jsonPath("$.members[1].me").value(true))
+                .andExpect(jsonPath("$.members[1].hasWritten").value(true));
+
+        String miraView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("Secret text of Team bottle"))
+                .andExpect(jsonPath("$.members.length()").value(2))
+                .andExpect(jsonPath("$.members[0].displayName").value("Mira Example"))
+                .andExpect(jsonPath("$.members[0].me").value(true))
+                .andExpect(jsonPath("$.members[0].hasWritten").value(true))
+                .andExpect(jsonPath("$.members[1].hasWritten").value(true))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(miraView).doesNotContain("Lea's secret");
+
+        String leaView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(leaView).doesNotContain("Secret text of Team bottle");
+    }
+
+    @Test
+    void sealedBottle_showsWhoHasWritten_butNoText() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Sealed team bottle", "2031-01-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2023-12-02T10:00:00Z")));
+
+        String leaView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("SEALED"))
+                .andExpect(jsonPath("$.members[0].hasWritten").value(false))
+                .andExpect(jsonPath("$.members[1].hasWritten").value(true))
+                .andExpect(jsonPath("$.text").doesNotExist())
+                .andExpect(jsonPath("$.entries").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(leaView).doesNotContain("Secret text");
+    }
+
+    @Test
+    void openedBottle_showsEveryMemberAllEntriesWithAuthors() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Opened team bottle", "2025-06-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2023-12-02T10:00:00Z")));
+        Round round = roundRepository.findAll().getFirst();
+        entryRepository.save(new Entry(round, lea, "Lea's words", Instant.parse("2024-02-01T00:00:00Z")));
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("OPENED"))
+                .andExpect(jsonPath("$.entries.length()").value(2))
+                .andExpect(jsonPath("$.entries[0].authorName").value("Mira Example"))
+                .andExpect(jsonPath("$.entries[0].mine").value(false))
+                .andExpect(jsonPath("$.entries[0].text").value("Secret text of Opened team bottle"))
+                .andExpect(jsonPath("$.entries[1].authorName").value("Lea Example"))
+                .andExpect(jsonPath("$.entries[1].mine").value(true))
+                .andExpect(jsonPath("$.entries[1].text").value("Lea's words"));
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Changing history"}
+                                """))
+                .andExpect(status().isConflict());
+    }
+
     private Bottle saveBottle(AppUser creator, String title, String opensAt) {
         return saveBottle(creator, title, "2024-01-01T00:00:00Z", opensAt);
     }
@@ -284,13 +399,19 @@ class BottleControllerTest {
         Bottle bottle = bottleRepository.save(new Bottle(title, creator, createdAt));
         Round round = roundRepository.save(new Round(bottle, 1, Instant.parse(writingEndsAt), Instant.parse(opensAt)));
         entryRepository.save(new Entry(round, creator, "Secret text of " + title, createdAt));
+        bottleMemberRepository.save(new BottleMember(bottle, creator, createdAt));
+        invitationRepository.save(new Invitation(bottle, createdAt));
         return bottle;
     }
 
     private static OAuth2User gitHubUser() {
+        return user(GITHUB_ID);
+    }
+
+    private static OAuth2User user(String githubId) {
         return new DefaultOAuth2User(
                 AuthorityUtils.createAuthorityList("OAUTH2_USER"),
-                Map.of("id", GITHUB_ID, "login", "mira-example"),
+                Map.of("id", githubId, "login", "user-" + githubId),
                 "id");
     }
 }

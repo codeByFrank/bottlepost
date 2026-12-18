@@ -78,6 +78,18 @@ Environment variables on Render:
 
 Sessions are kept in memory: a restart or a new deployment logs everybody out.
 
+## Demo mode
+
+For a presentation, the clock can be moved forward, so that sealing and opening can be shown live (S3).
+
+| Variable | Value |
+|---|---|
+| `BOTTLEPOST_DEMO_MODE` | `true` turns demo mode on; missing or `false` keeps it off (default) |
+
+- With demo mode on, every logged-in user sees a banner with "+1 day", "+1 week" and "Reset". The moved time applies to **all** users of this instance.
+- The offset lives in memory: a restart or a new deployment resets it.
+- Turn it on only for a presentation and off again afterwards. Without demo mode the endpoints under `/api/demo` answer `404`.
+
 ## When a token expires
 
 If the Docker Hub token expires, the deploy workflow fails at the login step. Create a new token on Docker Hub and replace the secret `DOCKERHUB_TOKEN`.

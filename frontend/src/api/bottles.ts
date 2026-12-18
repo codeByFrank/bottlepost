@@ -1,5 +1,17 @@
 import { api } from './client'
 
+// Bottle ids are UUIDs. Only an id that consists of hex digits and hyphens and has the UUID shape
+// is put into a request path, so a broken or manipulated id can never point at another endpoint.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+function bottlePath(id: string): string {
+    const safeId = id.toLowerCase().replace(/[^0-9a-f-]/g, '')
+    if (!UUID_PATTERN.test(safeId)) {
+        throw new Error('Invalid bottle id.')
+    }
+    return `/bottles/${safeId}`
+}
+
 export type BottleState = 'WRITING' | 'SEALED' | 'OPENED'
 
 export type WritingPeriod = 'ONE_DAY' | 'ONE_WEEK' | 'TWO_WEEKS' | 'THREE_WEEKS' | 'FOUR_WEEKS'
@@ -20,8 +32,23 @@ export type Bottle = {
     state: BottleState
 }
 
+export type Member = {
+    displayName: string
+    me: boolean
+    hasWritten: boolean
+}
+
+export type Entry = {
+    authorName: string
+    mine: boolean
+    text: string
+}
+
 export type BottleDetail = Bottle & {
+    createdByMe: boolean
+    members: Member[]
     text?: string
+    entries?: Entry[]
 }
 
 export type CreateBottleRequest = {
@@ -42,11 +69,22 @@ export async function getMyBottles(): Promise<Bottle[]> {
 }
 
 export async function getBottle(id: string): Promise<BottleDetail> {
-    const response = await api.get<BottleDetail>(`/bottles/${encodeURIComponent(id)}`)
+    const response = await api.get<BottleDetail>(bottlePath(id))
     return response.data
 }
 
 export async function updateEntry(id: string, text: string): Promise<BottleDetail> {
-    const response = await api.put<BottleDetail>(`/bottles/${encodeURIComponent(id)}/entry`, { text })
+    const response = await api.put<BottleDetail>(`${bottlePath(id)}/entry`, { text })
+    return response.data
+}
+
+export async function getInviteCode(id: string): Promise<string> {
+    const response = await api.get<{ code: string }>(`${bottlePath(id)}/invite`)
+    return response.data.code
+}
+
+export async function joinBottle(code: string): Promise<Bottle> {
+    // The code goes in the body, never in the path, so it cannot change which endpoint is called.
+    const response = await api.post<Bottle>('/invites', { code })
     return response.data
 }

@@ -3,6 +3,9 @@ import { getBottle, type BottleDetail } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
 import EntryEditor from './EntryEditor'
+import EntryList from './EntryList'
+import InviteLink from './InviteLink'
+import MemberList from './MemberList'
 
 type BottleDetailViewProps = {
     bottleId: string
@@ -41,6 +44,7 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
                                 initialText={state.bottle.text ?? ''}
                                 onSaved={(bottle) => setState({ kind: 'loaded', bottle })}
                             />
+                            {state.bottle.createdByMe && <InviteLink bottleId={state.bottle.id} />}
                         </>
                     )}
                     {state.bottle.state === 'SEALED' && (
@@ -52,9 +56,10 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
                     {state.bottle.state === 'OPENED' && (
                         <>
                             <p>Opened on {formatDate(state.bottle.opensAt)}.</p>
-                            <blockquote style={{ whiteSpace: 'pre-wrap' }}>{state.bottle.text}</blockquote>
+                            <EntryList entries={state.bottle.entries ?? []} />
                         </>
                     )}
+                    <MemberList members={state.bottle.members} />
                 </>
             )}
             <button type="button" onClick={onClose}>Back to my bottles</button>

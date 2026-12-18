@@ -88,7 +88,9 @@ erDiagram
 - A bottle has one or more rounds; the first version creates exactly one.
 - The text of the first version is an entry written by the creator in round 1.
 - The user table is called `app_user`, because `user` is a reserved word in PostgreSQL.
-- Members and invitations (S1) are added later as their own table; the existing tables stay as they are.
+- Members and invitations (S1) have their own tables `bottle_member` and `invitation` (migration `V2`); the existing tables stay as they are. The creator is the first member. An invite code is 32 random hex characters from `UUID.randomUUID()` (122 random bits).
+- Who may see a bottle is decided by membership: list and detail only return bottles the user is a member of.
+- To show who has already written, the server reads only the author ids of a round's entries, never the other texts.
 - All times are stored in UTC and converted to the browser's time zone only in the frontend.
 
 ## API (first version)
@@ -98,10 +100,13 @@ erDiagram
 | `GET /oauth2/authorization/github` | Start the GitHub login |
 | `POST /logout` | End the session |
 | `GET /api/me` | The logged-in user |
-| `GET /api/bottles` | Own bottles with title, opening date and state, without text |
+| `GET /api/bottles` | Bottles I am a member of, with title, writing end, opening date and state, without text |
 | `POST /api/bottles` | Create a bottle (title, text, writing period, opening date after the writing period) |
-| `GET /api/bottles/{id}` | One bottle; the own text while `WRITING` and when `OPENED`, never while `SEALED` |
-| `PUT /api/bottles/{id}/entry` | Change the own entry; only while `WRITING`, otherwise `409` |
+| `GET /api/bottles/{id}` | One bottle with its members and who has already written; the own text while `WRITING` and when `OPENED`, never while `SEALED`; never another member's text before the opening date; from the opening date all entries with their authors |
+| `PUT /api/bottles/{id}/entry` | Write or change the own entry, for every member; only while `WRITING`, otherwise `409` |
+| `GET /api/demo`, `POST /api/demo/forward`, `POST /api/demo/reset` | Demo mode only (S3): show, move forward (`ONE_DAY`, `ONE_WEEK`) or reset the clock; `404` when demo mode is off |
+| `GET /api/bottles/{id}/invite` | The invite code; only for the creator |
+| `POST /api/invites` | Join a bottle with `{ code }` in the body; a malformed code gives `400`, an unknown one `404`; only while `WRITING`, otherwise `409`; joining twice changes nothing |
 
 Errors:
 - Errors are `ProblemDetail` (`application/problem+json`); validation errors list the fields.
@@ -145,7 +150,7 @@ flowchart LR
 | D3 | GitHub login with a session cookie | No own password handling; everyone in the bootcamp has a GitHub account; an `HttpOnly` cookie cannot be read by scripts. |
 | D4 | State computed from timestamps | No job that must run at a deadline; correct even after the server slept; one method that is easy to test. |
 | D5 | Text and dates belong to a round, not to the bottle | A bottle can later be thrown back for a new round (S10), with all members writing new entries, without rebuilding the database. |
-| D6 | Replaceable clock | Deadlines of years can be tested in seconds, and the demo can move time forward. |
+| D6 | Replaceable clock | Deadlines of years can be tested in seconds, and the demo can move time forward. With `BOTTLEPOST_DEMO_MODE=true` the `Clock` bean is an `AdjustableClock` with an offset; otherwise it is the plain system clock. |
 | D7 | Database schema with Flyway migrations; Hibernate only validates (`ddl-auto=validate`) | Every schema change is a reviewed SQL file and runs the same locally, in tests and in production; Hibernate never changes the database on its own. |
 | D8 | Tests run against a real PostgreSQL with Testcontainers | The tests use the same database as production, so a difference between H2 and PostgreSQL cannot hide a bug. |
 
