@@ -1,4 +1,5 @@
-export type BottleLook = 'empty' | 'notes' | 'sealed' | 'glowing'
+// 'opening' is the sealed bottle without its cork: in the opening moment the cork is drawn on its own.
+export type BottleLook = 'empty' | 'notes' | 'sealed' | 'glowing' | 'opening'
 
 type BottleProps = {
     look: BottleLook
@@ -10,7 +11,7 @@ type BottleProps = {
 // The bottle drawing of the design prototype (viewBox 60 × 140). It is decoration only:
 // every state it shows is also written out as text next to it.
 export default function Bottle({ look, moving = false, className }: Readonly<BottleProps>) {
-    const hasNote = look === 'notes' || look === 'sealed'
+    const hasNote = look === 'notes' || look === 'sealed' || look === 'opening'
     const hasCork = look === 'sealed' || look === 'glowing'
     const classes = ['bottle-icon', `bottle-${look}`, moving ? 'bottle-moving' : '', className ?? '']
         .filter(Boolean)
@@ -37,7 +38,7 @@ export default function Bottle({ look, moving = false, className }: Readonly<Bot
             />
             <path className="b-shine" d="M16 74V110" />
             <rect className="b-lip" x="21" y="15" width="18" height="7" rx="3.5" />
-            {look === 'sealed' && (
+            {(look === 'sealed' || look === 'opening') && (
                 <path
                     className="b-seal"
                     d="M20.5 14.5h19v5.5q0 2.5-3 2.5q-.8 5-2.6 0h-6.4q-1.4 6.5-3.2 0q-3.8.2-3.8-2.5Z"

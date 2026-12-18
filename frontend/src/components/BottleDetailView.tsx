@@ -2,11 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { getBottle, type BottleDetail } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
-import Bottle from './Bottle'
 import EntryEditor from './EntryEditor'
-import EntryList from './EntryList'
 import InviteLink from './InviteLink'
 import MemberList from './MemberList'
+import OpenedBottle from './OpenedBottle'
 import SealedBottle from './SealedBottle'
 import WritingCountdown from './WritingCountdown'
 
@@ -74,18 +73,7 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
     }
 
     if (bottle.state === 'OPENED') {
-        return (
-            <section className="card bottle-page bottle-page-opened" aria-labelledby="bottle-detail">
-                <BackButton onClick={onClose} />
-                <header className="page-head page-head-centered">
-                    <Bottle look="glowing" className="opened-bottle" />
-                    <p className="eyebrow">Opened on {formatDate(bottle.opensAt)}</p>
-                    <h2 id="bottle-detail">{bottle.title}</h2>
-                </header>
-                <EntryList entries={bottle.entries ?? []} />
-                <MemberList members={bottle.members} />
-            </section>
-        )
+        return <OpenedBottle key={bottle.serverTime} bottle={bottle} backButton={<BackButton onClick={onClose} />} />
     }
 
     return (
