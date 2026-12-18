@@ -8,16 +8,21 @@ export default function MemberList({ members }: Readonly<MemberListProps>) {
     const written = members.filter((member) => member.hasWritten).length
 
     return (
-        <section aria-labelledby="members">
+        <section className="members" aria-labelledby="members">
             <h3 id="members">
-                Members ({written} of {members.length} have written)
+                Members · {written} of {members.length} have written
             </h3>
-            <ul>
+            <ul className="member-list">
                 {members.map((member, index) => (
-                    <li key={`${index}-${member.displayName}`}>
-                        {member.displayName}
-                        {member.me && ' (you)'}
-                        {member.hasWritten ? ' · has written' : ' · not yet'}
+                    <li
+                        key={`${index}-${member.displayName}`}
+                        className={member.hasWritten ? 'member member-written' : 'member'}
+                    >
+                        <span className="member-name">
+                            {member.displayName}
+                            {member.me && <span className="you">You</span>}
+                        </span>
+                        <span className="member-state">{member.hasWritten ? 'has written' : 'not yet'}</span>
                     </li>
                 ))}
             </ul>

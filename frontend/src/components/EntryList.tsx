@@ -1,26 +1,36 @@
+import type { CSSProperties } from 'react'
 import type { Entry } from '../api/bottles'
 
 type EntryListProps = {
     entries: Entry[]
 }
 
-export default function EntryList({ entries }: Readonly<EntryListProps>) {
-    if (entries.length === 0) {
-        return <p>Nobody wrote anything into this bottle.</p>
-    }
+// Notes lie slightly crooked, like paper on sand. The tilt only depends on the position.
+const TILTS = ['-0.6deg', '0.5deg', '-0.3deg', '0.7deg']
 
+export default function EntryList({ entries }: Readonly<EntryListProps>) {
     return (
-        <section aria-labelledby="entries">
+        <section className="entries" aria-labelledby="entries">
             <h3 id="entries">What you wrote</h3>
-            {entries.map((entry, index) => (
-                <article key={`${index}-${entry.authorName}`}>
-                    <h4>
-                        {entry.authorName}
-                        {entry.mine && ' (you)'}
-                    </h4>
-                    <blockquote style={{ whiteSpace: 'pre-wrap' }}>{entry.text}</blockquote>
-                </article>
-            ))}
+            {entries.length === 0 ? (
+                <p>Nobody wrote anything into this bottle.</p>
+            ) : (
+                <ol className="notes">
+                    {entries.map((entry, index) => (
+                        <li
+                            key={`${index}-${entry.authorName}`}
+                            className="note"
+                            style={{ '--tilt': TILTS[index % TILTS.length] } as CSSProperties}
+                        >
+                            <h4>
+                                {entry.authorName}
+                                {entry.mine && <span className="you">You</span>}
+                            </h4>
+                            <p className="note-text">{entry.text}</p>
+                        </li>
+                    ))}
+                </ol>
+            )}
         </section>
     )
 }
