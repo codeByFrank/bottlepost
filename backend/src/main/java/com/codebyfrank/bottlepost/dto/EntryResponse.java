@@ -1,4 +1,6 @@
 package com.codebyfrank.bottlepost.dto;
 
-public record EntryResponse(String authorName, boolean mine, String text) {
+import java.util.List;
+
+public record EntryResponse(String authorName, boolean mine, String text, List<GoalResponse> goals) {
 }

@@ -58,6 +58,7 @@ erDiagram
   BOTTLE ||--|{ ROUND : has
   ROUND ||--o{ ENTRY : contains
   APP_USER ||--o{ ENTRY : writes
+  ENTRY ||--o{ GOAL : has
   APP_USER {
     UUID id
     String githubId
@@ -83,12 +84,20 @@ erDiagram
     String text
     Instant updatedAt
   }
+  GOAL {
+    UUID id
+    UUID entryId
+    int position
+    String text
+    Boolean reached
+  }
 ```
 
 - A bottle has one or more rounds; the first version creates exactly one.
 - The text of the first version is an entry written by the creator in round 1.
 - The user table is called `app_user`, because `user` is a reserved word in PostgreSQL.
 - Members and invitations (S1) have their own tables `bottle_member` and `invitation` (migration `V2`); the existing tables stay as they are. The creator is the first member. An invite code is 32 random hex characters from `UUID.randomUUID()` (122 random bits).
+- Goals (S7) have their own table `goal` (migration `V3`): at most 5 per entry, numbered 1 to 5 by `position`, at most 100 characters each. `reached` is `null` until the author marks the goal after the opening. Goals belong to the entry and follow its rules: the author sees their own goals while `WRITING`, nobody sees any while `SEALED`, and from the opening date everyone sees all goals with the entries. When an entry is saved with a new list, existing goals are changed in place and the rest removed, so the unique `(entry_id, position)` is never broken in between.
 - Who may see a bottle is decided by membership: list and detail only return bottles the user is a member of.
 - To show who has already written, the server reads only the author ids of a round's entries, never the other texts.
 - All times are stored in UTC and converted to the browser's time zone only in the frontend.
@@ -101,9 +110,10 @@ erDiagram
 | `POST /logout` | End the session |
 | `GET /api/me` | The logged-in user |
 | `GET /api/bottles` | Bottles I am a member of, with title, writing end, opening date and state, without text |
-| `POST /api/bottles` | Create a bottle (title, text, writing period, opening date after the writing period) |
+| `POST /api/bottles` | Create a bottle (title, text, optional goals, writing period, opening date after the writing period) |
 | `GET /api/bottles/{id}` | One bottle with its members and who has already written; the own text while `WRITING` and when `OPENED`, never while `SEALED`; never another member's text before the opening date; from the opening date all entries with their authors; always the server's current time (`serverTime`), so the countdown also matches in demo mode |
-| `PUT /api/bottles/{id}/entry` | Write or change the own entry, for every member; only while `WRITING`, otherwise `409` |
+| `PUT /api/bottles/{id}/entry` | Write or change the own entry, for every member; only while `WRITING`, otherwise `409`; an optional `goals` list replaces the own goals (missing: unchanged, empty: removed) |
+| `PUT /api/bottles/{id}/entry/goals/{position}` | Mark one of the own goals with `{ reached }`; only when `OPENED`, otherwise `409`; an unknown position gives `404` |
 | `GET /api/demo`, `POST /api/demo/forward`, `POST /api/demo/reset` | Demo mode only (S3): show, move forward (`ONE_DAY`, `ONE_WEEK`) or reset the clock; `404` when demo mode is off |
 | `GET /api/bottles/{id}/invite` | The invite code; only for the creator |
 | `POST /api/invites` | Join a bottle with `{ code }` in the body; a malformed code gives `400`, an unknown one `404`; only while `WRITING`, otherwise `409`; joining twice changes nothing |

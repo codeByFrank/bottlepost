@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import type { BottleDetail } from '../api/bottles'
+import { markGoal, type BottleDetail } from '../api/bottles'
 import { formatDate } from '../format'
 import { firstPhase, MAX_FLYING_NOTES, openingSchedule, type OpeningPhase } from '../opening'
 import Bottle from './Bottle'
@@ -9,6 +9,7 @@ import MemberList from './MemberList'
 type OpenedBottleProps = {
     bottle: BottleDetail
     backButton: ReactNode
+    onChange: (bottle: BottleDetail) => void
 }
 
 // Where the little rolls fly: sideways (dx), how high (up) and how much they turn (rot).
@@ -26,7 +27,7 @@ function prefersReducedMotion(): boolean {
 
 // The opening moment. The entries are in the page from the start, so screen readers can read them
 // at once; the animation only hides them visually until they unroll. Nothing is stored in the browser.
-export default function OpenedBottle({ bottle, backButton }: Readonly<OpenedBottleProps>) {
+export default function OpenedBottle({ bottle, backButton, onChange }: Readonly<OpenedBottleProps>) {
     const entries = bottle.entries ?? []
     const [reducedMotion] = useState(prefersReducedMotion)
     const [phase, setPhase] = useState<OpeningPhase>(() => firstPhase(reducedMotion))
@@ -41,6 +42,10 @@ export default function OpenedBottle({ bottle, backButton }: Readonly<OpenedBott
             .map((step) => window.setTimeout(() => setPhase(step.phase), step.at))
         return () => timers.forEach((timer) => window.clearTimeout(timer))
     }, [entries.length, skipped])
+
+    async function mark(position: number, reached: boolean) {
+        onChange(await markGoal(bottle.id, position, reached))
+    }
 
     function skip() {
         setSkipped(true)
@@ -94,7 +99,7 @@ export default function OpenedBottle({ bottle, backButton }: Readonly<OpenedBott
                 </p>
             )}
 
-            <EntryList entries={entries} />
+            <EntryList entries={entries} onMark={mark} />
             <MemberList members={bottle.members} />
         </section>
     )

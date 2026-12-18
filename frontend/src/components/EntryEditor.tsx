@@ -2,37 +2,40 @@ import { useState, type SubmitEvent } from 'react'
 import { updateEntry, type BottleDetail } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
 import { formatDateTime } from '../format'
+import { goalsError } from '../goals'
+import GoalsEditor from './GoalsEditor'
 import WritingPrompt from './WritingPrompt'
 
 type EntryEditorProps = {
     bottleId: string
     initialText: string
+    initialGoals: string[]
     sealsAt: string
     onSaved: (bottle: BottleDetail) => void
 }
 
-export default function EntryEditor({ bottleId, initialText, sealsAt, onSaved }: Readonly<EntryEditorProps>) {
+export default function EntryEditor({ bottleId, initialText, initialGoals, sealsAt, onSaved }: Readonly<EntryEditorProps>) {
     const [text, setText] = useState(initialText)
+    const [goals, setGoals] = useState(initialGoals)
     const [saving, setSaving] = useState(false)
-    const [fieldError, setFieldError] = useState<string | null>(null)
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [error, setError] = useState<string | null>(null)
     const [saved, setSaved] = useState(false)
 
     async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         setSaving(true)
-        setFieldError(null)
+        setFieldErrors({})
         setError(null)
         setSaved(false)
         try {
-            const bottle = await updateEntry(bottleId, text)
+            const bottle = await updateEntry(bottleId, text, goals)
             setSaved(true)
             onSaved(bottle)
         } catch (caught) {
             const errors = getFieldErrors(caught)
-            if (errors.text) {
-                setFieldError(errors.text)
-            } else {
+            setFieldErrors(errors)
+            if (Object.keys(errors).length === 0) {
                 setError(getErrorMessage(caught))
             }
         } finally {
@@ -56,7 +59,15 @@ export default function EntryEditor({ bottleId, initialText, sealsAt, onSaved }:
                     setSaved(false)
                 }}
             />
-            {fieldError && <p role="alert">{fieldError}</p>}
+            {fieldErrors.text && <p role="alert">{fieldErrors.text}</p>}
+            <GoalsEditor
+                goals={goals}
+                error={goalsError(fieldErrors)}
+                onChange={(changed) => {
+                    setGoals(changed)
+                    setSaved(false)
+                }}
+            />
             <div className="sheet-actions">
                 <button type="submit" disabled={saving}>
                     {saving ? 'Saving …' : initialText ? 'Save my note' : 'Put my note in the bottle'}

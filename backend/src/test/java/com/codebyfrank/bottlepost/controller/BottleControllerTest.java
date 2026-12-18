@@ -1,6 +1,7 @@
 package com.codebyfrank.bottlepost.controller;
 
 import com.codebyfrank.bottlepost.TestcontainersConfiguration;
+import com.jayway.jsonpath.JsonPath;
 import com.codebyfrank.bottlepost.model.AppUser;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
 import com.codebyfrank.bottlepost.repository.BottleMemberRepository;
@@ -19,6 +20,8 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.codebyfrank.bottlepost.model.Bottle;
 import com.codebyfrank.bottlepost.model.BottleMember;
 import com.codebyfrank.bottlepost.model.Invitation;
@@ -27,6 +30,7 @@ import com.codebyfrank.bottlepost.model.Round;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -65,6 +69,9 @@ class BottleControllerTest {
 
     @Autowired
     private InvitationRepository invitationRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private AppUser mira;
 
@@ -389,6 +396,190 @@ class BottleControllerTest {
                                 {"text": "Changing history"}
                                 """))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void create_withGoals_showsThemToTheAuthorWhileWriting() throws Exception {
+        String body = mockMvc.perform(post("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "Goals", "text": "Text", "writingPeriod": "ONE_WEEK", "opensAt": "2030-01-01T00:00:00Z",
+                                 "goals": ["Run a marathon", "Learn Spanish"]}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.id");
+
+        mockMvc.perform(get("/api/bottles/{id}", id).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.goals.length()").value(2))
+                .andExpect(jsonPath("$.goals[0].position").value(1))
+                .andExpect(jsonPath("$.goals[0].text").value("Run a marathon"))
+                .andExpect(jsonPath("$.goals[0].reached").doesNotExist())
+                .andExpect(jsonPath("$.goals[1].text").value("Learn Spanish"));
+    }
+
+    @Test
+    void updateEntry_withGoals_replacesThem_andOtherMembersDoNotSeeThem() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Still writing", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2026-12-02T10:00:00Z")));
+
+        for (String goals : List.of("[\"One\", \"Two\", \"Three\"]", "[\"Mira's secret goal\"]")) {
+            mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                            .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"text\": \"Words\", \"goals\": " + goals + "}"))
+                    .andExpect(status().isOk());
+        }
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(jsonPath("$.goals.length()").value(1))
+                .andExpect(jsonPath("$.goals[0].text").value("Mira's secret goal"));
+        String leaView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.goals").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(leaView).doesNotContain("Mira's secret goal");
+    }
+
+    @Test
+    void updateEntry_withSixGoals_returns400() throws Exception {
+        Bottle bottle = saveBottle(mira, "Still writing", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Words", "goals": ["1", "2", "3", "4", "5", "6"]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.goals").value("An entry can have at most 5 goals."));
+    }
+
+    @Test
+    void updateEntry_withABlankGoal_returns400() throws Exception {
+        Bottle bottle = saveBottle(mira, "Still writing", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text": "Words", "goals": ["Fine", " "]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors['goals[1]']").value("A goal cannot be empty."));
+    }
+
+    @Test
+    void sealedBottle_hidesTheOwnGoals() throws Exception {
+        Bottle bottle = saveBottle(mira, "Sealed", "2031-01-01T00:00:00Z");
+        addGoals("Secret goal");
+
+        String view = mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.goals").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(view).doesNotContain("Secret goal");
+    }
+
+    @Test
+    void openedBottle_showsTheGoals_andTheAuthorMarksOne() throws Exception {
+        Bottle bottle = saveBottle(mira, "Opened", "2025-06-01T00:00:00Z");
+        addGoals("Run a marathon", "Learn Spanish");
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[0].goals.length()").value(2))
+                .andExpect(jsonPath("$.entries[0].goals[1].text").value("Learn Spanish"));
+
+        mockMvc.perform(put("/api/bottles/{id}/entry/goals/{position}", bottle.getId(), 2)
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reached": true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("OPENED"))
+                .andExpect(jsonPath("$.goals[1].reached").value(true))
+                .andExpect(jsonPath("$.entries[0].goals[0].reached").doesNotExist())
+                .andExpect(jsonPath("$.entries[0].goals[1].reached").value(true));
+    }
+
+    @Test
+    void markGoal_beforeOpening_returns409() throws Exception {
+        Bottle bottle = saveBottle(mira, "Sealed", "2031-01-01T00:00:00Z");
+        addGoals("Run a marathon");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry/goals/{position}", bottle.getId(), 1)
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reached": true}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Goals can only be marked once the bottle is opened."));
+    }
+
+    @Test
+    void markGoal_withAnUnknownPosition_returns404() throws Exception {
+        Bottle bottle = saveBottle(mira, "Opened", "2025-06-01T00:00:00Z");
+        addGoals("Run a marathon");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry/goals/{position}", bottle.getId(), 3)
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reached": true}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void markGoal_withoutAnAnswer_returns400() throws Exception {
+        Bottle bottle = saveBottle(mira, "Opened", "2025-06-01T00:00:00Z");
+        addGoals("Run a marathon");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry/goals/{position}", bottle.getId(), 1)
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.reached").value("Please say whether the goal was reached."));
+    }
+
+    @Test
+    void markGoal_onABottleOfAnotherUser_returns404() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(lea, "Lea's bottle", "2025-06-01T00:00:00Z");
+        addGoals("Lea's goal");
+
+        mockMvc.perform(put("/api/bottles/{id}/entry/goals/{position}", bottle.getId(), 1)
+                        .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reached": true}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void markGoal_withoutLogin_returns401() throws Exception {
+        mockMvc.perform(put("/api/bottles/{id}/entry/goals/{position}", UUID.randomUUID(), 1).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reached": true}
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /** Adds goals to the only entry in the database. */
+    private void addGoals(String... texts) {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            Entry entry = entryRepository.findAll().getFirst();
+            entry.replaceGoals(List.of(texts));
+        });
     }
 
     private Bottle saveBottle(AppUser creator, String title, String opensAt) {

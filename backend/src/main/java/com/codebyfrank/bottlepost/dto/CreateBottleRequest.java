@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.util.List;
 
 public record CreateBottleRequest(
         @NotBlank(message = "Please give the bottle a title.")
@@ -20,5 +21,9 @@ public record CreateBottleRequest(
         WritingPeriod writingPeriod,
 
         @NotNull(message = "Please choose an opening date.")
-        Instant opensAt) {
+        Instant opensAt,
+
+        @Size(max = 5, message = "An entry can have at most 5 goals.")
+        List<@NotBlank(message = "A goal cannot be empty.")
+             @Size(max = 100, message = "A goal can have at most 100 characters.") String> goals) {
 }

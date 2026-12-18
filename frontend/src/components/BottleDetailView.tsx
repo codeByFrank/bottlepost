@@ -73,7 +73,16 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
     }
 
     if (bottle.state === 'OPENED') {
-        return <OpenedBottle key={bottle.serverTime} bottle={bottle} backButton={<BackButton onClick={onClose} />} />
+        // Keyed by the bottle, not by the server time: marking a goal returns a new server time,
+        // and that must not play the opening again.
+        return (
+            <OpenedBottle
+                key={bottle.id}
+                bottle={bottle}
+                backButton={<BackButton onClick={onClose} />}
+                onChange={(changed) => setState({ kind: 'loaded', bottle: changed })}
+            />
+        )
     }
 
     return (
@@ -96,6 +105,7 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
             <EntryEditor
                 bottleId={bottle.id}
                 initialText={bottle.text ?? ''}
+                initialGoals={(bottle.goals ?? []).map((goal) => goal.text)}
                 sealsAt={bottle.writingEndsAt}
                 onSaved={(saved) => setState({ kind: 'loaded', bottle: saved })}
             />
