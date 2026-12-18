@@ -54,6 +54,8 @@ I designed this project and wrote its foundation and first features myself. I us
 
 From ticket #19 on I also work with agentic coding, which is part of my bootcamp: Claude implements a ticket on a branch, and I review every change, have it explained, run the checks and open the pull request myself.
 
+The visual design ("the shore": colours, fonts and the bottle drawing) comes from a clickable design prototype that was made with AI help; I chose it as the basis for the app.
+
 ---
 
 Developed by Frank David Lee.

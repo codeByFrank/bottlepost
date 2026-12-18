@@ -1,25 +1,28 @@
 import { useEffect, useState } from 'react'
-import { getMyBottles, type Bottle } from '../api/bottles'
+import { getMyBottles, type Bottle as BottleData } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
+import Bottle, { type BottleLook } from './Bottle'
 
 type State =
     | { kind: 'loading' }
-    | { kind: 'loaded'; bottles: Bottle[] }
+    | { kind: 'loaded'; bottles: BottleData[] }
     | { kind: 'error'; message: string }
 
 type BottleListProps = {
     onSelect: (bottleId: string) => void
 }
 
-function describe(bottle: Bottle): string {
+type Row = { look: BottleLook; tag: string; line: string }
+
+function describe(bottle: BottleData): Row {
     switch (bottle.state) {
         case 'WRITING':
-            return ` · open for writing until ${formatDateTime(bottle.writingEndsAt)}`
+            return { look: 'notes', tag: 'Open for writing', line: `until ${formatDateTime(bottle.writingEndsAt)}` }
         case 'SEALED':
-            return ` · sealed, opens on ${formatDate(bottle.opensAt)}`
+            return { look: 'sealed', tag: 'Sealed', line: `opens on ${formatDate(bottle.opensAt)}` }
         case 'OPENED':
-            return ` · opened on ${formatDate(bottle.opensAt)}`
+            return { look: 'glowing', tag: 'Opened', line: `opened on ${formatDate(bottle.opensAt)}` }
     }
 }
 
@@ -33,7 +36,7 @@ export default function BottleList({ onSelect }: Readonly<BottleListProps>) {
     }, [])
 
     return (
-        <section aria-labelledby="my-bottles">
+        <section className="card" aria-labelledby="my-bottles">
             <h2 id="my-bottles">My bottles</h2>
             {state.kind === 'loading' && <p>Loading your bottles …</p>}
             {state.kind === 'error' && <p role="alert">{state.message}</p>}
@@ -41,15 +44,37 @@ export default function BottleList({ onSelect }: Readonly<BottleListProps>) {
                 <p>No bottles yet. Write your first one above.</p>
             )}
             {state.kind === 'loaded' && state.bottles.length > 0 && (
-                <ul>
-                    {state.bottles.map((bottle) => (
-                        <li key={bottle.id}>
-                            <button type="button" onClick={() => onSelect(bottle.id)}>
-                                <strong>{bottle.title}</strong>
-                            </button>
-                            <span>{describe(bottle)}</span>
-                        </li>
-                    ))}
+                <ul className="bottle-list">
+                    {state.bottles.map((bottle) => {
+                        const row = describe(bottle)
+                        return (
+                            <li key={bottle.id}>
+                                <button type="button" className="bottle-row" onClick={() => onSelect(bottle.id)}>
+                                    <Bottle look={row.look} />
+                                    <span className="bottle-row-tag">{row.tag}</span>
+                                    <span className="bottle-row-title">{bottle.title}</span>
+                                    <span className="bottle-row-line">{row.line}</span>
+                                    <svg
+                                        className="bottle-row-chevron"
+                                        viewBox="0 0 20 20"
+                                        width="18"
+                                        height="18"
+                                        aria-hidden="true"
+                                        focusable="false"
+                                    >
+                                        <path
+                                            d="M8 4.5 13.5 10 8 15.5"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </svg>
+                                </button>
+                            </li>
+                        )
+                    })}
                 </ul>
             )}
         </section>
