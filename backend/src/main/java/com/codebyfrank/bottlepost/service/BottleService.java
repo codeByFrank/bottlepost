@@ -4,6 +4,7 @@ import com.codebyfrank.bottlepost.dto.BottleDetailResponse;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
 import com.codebyfrank.bottlepost.dto.EntryResponse;
+import com.codebyfrank.bottlepost.dto.GoalResponse;
 import com.codebyfrank.bottlepost.dto.MemberResponse;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
 import com.codebyfrank.bottlepost.model.AppUser;
@@ -11,6 +12,7 @@ import com.codebyfrank.bottlepost.model.Bottle;
 import com.codebyfrank.bottlepost.model.BottleMember;
 import com.codebyfrank.bottlepost.model.BottleState;
 import com.codebyfrank.bottlepost.model.Entry;
+import com.codebyfrank.bottlepost.model.Goal;
 import com.codebyfrank.bottlepost.model.Invitation;
 import com.codebyfrank.bottlepost.model.Round;
 import com.codebyfrank.bottlepost.repository.AppUserRepository;
@@ -54,7 +56,9 @@ public class BottleService {
 
         Bottle bottle = bottleRepository.save(new Bottle(request.title().strip(), creator, now));
         Round round = roundRepository.save(new Round(bottle, 1, writingEndsAt, request.opensAt()));
-        entryRepository.save(new Entry(round, creator, request.text(), now));
+        Entry entry = new Entry(round, creator, request.text(), now);
+        entry.replaceGoals(stripped(request.goals()));
+        entryRepository.save(entry);
         bottleMemberRepository.save(new BottleMember(bottle, creator, now));
         invitationRepository.save(new Invitation(bottle, now));
 
@@ -74,17 +78,15 @@ public class BottleService {
         Round round = findMemberFirstRound(bottleId, githubId);
         Instant now = Instant.now(clock);
         BottleState state = round.stateAt(now);
-        String text = null;
+        Entry ownEntry = null;
         if (state != BottleState.SEALED) {
-            text = entryRepository.findByRoundAndAuthor_GithubId(round, githubId)
-                    .map(Entry::getText)
-                    .orElse(null);
+            ownEntry = entryRepository.findByRoundAndAuthor_GithubId(round, githubId).orElse(null);
         }
-        return toDetail(round, state, now, githubId, text);
+        return toDetail(round, state, now, githubId, ownEntry);
     }
 
     @Transactional
-    public BottleDetailResponse updateEntry(String githubId, UUID bottleId, String text) {
+    public BottleDetailResponse updateEntry(String githubId, UUID bottleId, String text, List<String> goals) {
         Round round = findMemberFirstRound(bottleId, githubId);
         Instant now = Instant.now(clock);
         BottleState state = round.stateAt(now);
@@ -95,8 +97,41 @@ public class BottleService {
         Entry entry = entryRepository.findByRoundAndAuthor_GithubId(round, githubId)
                 .orElseGet(() -> new Entry(round, findUser(githubId), text, now));
         entry.changeText(text, now);
+        if (goals != null) {
+            entry.replaceGoals(stripped(goals));
+        }
         entryRepository.save(entry);
-        return toDetail(round, state, now, githubId, text);
+        return toDetail(round, state, now, githubId, entry);
+    }
+
+    /** After opening, the author marks one of their own goals as reached or not. */
+    @Transactional
+    public BottleDetailResponse markGoal(String githubId, UUID bottleId, int position, boolean reached) {
+        Round round = findMemberFirstRound(bottleId, githubId);
+        Instant now = Instant.now(clock);
+        BottleState state = round.stateAt(now);
+        if (state != BottleState.OPENED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Goals can only be marked once the bottle is opened.");
+        }
+        Entry entry = entryRepository.findByRoundAndAuthor_GithubId(round, githubId)
+                .orElseThrow(BottleService::goalNotFound);
+        Goal goal = entry.findGoal(position).orElseThrow(BottleService::goalNotFound);
+        goal.mark(reached);
+        entryRepository.save(entry);
+        return toDetail(round, state, now, githubId, entry);
+    }
+
+    private static List<String> stripped(List<String> goals) {
+        return goals == null ? List.of() : goals.stream().map(String::strip).toList();
+    }
+
+    private static ResponseStatusException goalNotFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Goal not found.");
+    }
+
+    private static List<GoalResponse> goalsOf(Entry entry) {
+        return entry.getGoals().stream().map(GoalResponse::of).toList();
     }
 
     private AppUser findUser(String githubId) {
@@ -114,7 +149,7 @@ public class BottleService {
     }
 
     private BottleDetailResponse toDetail(Round round, BottleState state, Instant now, String githubId,
-                                          String text) {
+                                          Entry ownEntry) {
         Bottle bottle = round.getBottle();
         boolean createdByMe = bottle.getCreator().getGithubId().equals(githubId);
         Set<UUID> authorIds = entryRepository.findAuthorIdsByRound(round);
@@ -122,7 +157,7 @@ public class BottleService {
         if (state == BottleState.OPENED) {
             entries = entryRepository.findWithAuthorByRound(round).stream()
                     .map(entry -> new EntryResponse(entry.getAuthor().getDisplayName(),
-                            entry.getAuthor().getGithubId().equals(githubId), entry.getText()))
+                            entry.getAuthor().getGithubId().equals(githubId), entry.getText(), goalsOf(entry)))
                     .toList();
         }
         List<MemberResponse> members = bottleMemberRepository.findWithUserByBottle(bottle).stream()
@@ -132,6 +167,9 @@ public class BottleService {
                         authorIds.contains(member.getUser().getId())))
                 .toList();
         return new BottleDetailResponse(bottle.getId(), bottle.getTitle(), round.getWritingEndsAt(),
-                round.getOpensAt(), state, now, createdByMe, members, text, entries);
+                round.getOpensAt(), state, now, createdByMe, members,
+                ownEntry == null ? null : ownEntry.getText(),
+                ownEntry == null ? null : goalsOf(ownEntry),
+                entries);
     }
 }

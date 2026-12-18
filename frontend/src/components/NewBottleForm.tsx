@@ -2,6 +2,8 @@ import { useState, type SubmitEvent } from 'react'
 import { createBottle, WRITING_PERIODS, type Bottle, type WritingPeriod } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
+import { goalsError } from '../goals'
+import GoalsEditor from './GoalsEditor'
 import WritingPrompt from './WritingPrompt'
 
 type NewBottleFormProps = {
@@ -31,6 +33,7 @@ function startOfDayInBrowserTimeZone(date: string): string {
 export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps>) {
     const [title, setTitle] = useState('')
     const [text, setText] = useState('')
+    const [goals, setGoals] = useState<string[]>([])
     const [writingPeriod, setWritingPeriod] = useState<WritingPeriod>('ONE_WEEK')
     const [openingDate, setOpeningDate] = useState('')
     const [saving, setSaving] = useState(false)
@@ -50,10 +53,12 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
                 text,
                 writingPeriod,
                 opensAt: openingDate ? startOfDayInBrowserTimeZone(openingDate) : '',
+                goals,
             })
             setCreated(bottle)
             setTitle('')
             setText('')
+            setGoals([])
             setOpeningDate('')
             onCreated?.(bottle)
         } catch (caught) {
@@ -135,6 +140,7 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
                     onChange={(event) => setText(event.target.value)}
                 />
                 {fieldErrors.text && <p role="alert">{fieldErrors.text}</p>}
+                <GoalsEditor goals={goals} onChange={setGoals} error={goalsError(fieldErrors)} />
             </div>
 
             <button type="submit" className="wide" disabled={saving}>

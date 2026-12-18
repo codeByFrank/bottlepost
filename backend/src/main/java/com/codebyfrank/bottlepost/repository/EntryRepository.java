@@ -15,10 +15,11 @@ public interface EntryRepository extends JpaRepository<Entry, UUID> {
 
     Optional<Entry> findByRoundAndAuthor_GithubId(Round round, String githubId);
 
-    /** All entries of a round with their authors. Only for an opened round. */
+    /** All entries of a round with their authors and goals. Only for an opened round. */
     @Query("""
-            SELECT e FROM Entry e
+            SELECT DISTINCT e FROM Entry e
             JOIN FETCH e.author
+            LEFT JOIN FETCH e.goals
             WHERE e.round = :round
             ORDER BY e.updatedAt
             """)

@@ -38,10 +38,18 @@ export type Member = {
     hasWritten: boolean
 }
 
+/** A goal in an entry. {@code reached} is missing until the author has marked it after the opening. */
+export type Goal = {
+    position: number
+    text: string
+    reached?: boolean
+}
+
 export type Entry = {
     authorName: string
     mine: boolean
     text: string
+    goals: Goal[]
 }
 
 export type BottleDetail = Bottle & {
@@ -49,6 +57,7 @@ export type BottleDetail = Bottle & {
     createdByMe: boolean
     members: Member[]
     text?: string
+    goals?: Goal[]
     entries?: Entry[]
 }
 
@@ -57,6 +66,7 @@ export type CreateBottleRequest = {
     text: string
     writingPeriod: WritingPeriod
     opensAt: string
+    goals: string[]
 }
 
 export async function createBottle(request: CreateBottleRequest): Promise<Bottle> {
@@ -74,8 +84,17 @@ export async function getBottle(id: string): Promise<BottleDetail> {
     return response.data
 }
 
-export async function updateEntry(id: string, text: string): Promise<BottleDetail> {
-    const response = await api.put<BottleDetail>(`${bottlePath(id)}/entry`, { text })
+export async function updateEntry(id: string, text: string, goals: string[]): Promise<BottleDetail> {
+    const response = await api.put<BottleDetail>(`${bottlePath(id)}/entry`, { text, goals })
+    return response.data
+}
+
+export async function markGoal(id: string, position: number, reached: boolean): Promise<BottleDetail> {
+    // Only a whole number from 1 to 5 goes into the path, like the bottle id above.
+    if (!Number.isInteger(position) || position < 1 || position > 5) {
+        throw new Error('Invalid goal position.')
+    }
+    const response = await api.put<BottleDetail>(`${bottlePath(id)}/entry/goals/${position}`, { reached })
     return response.data
 }
 

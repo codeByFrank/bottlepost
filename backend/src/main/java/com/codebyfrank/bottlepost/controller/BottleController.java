@@ -3,6 +3,7 @@ package com.codebyfrank.bottlepost.controller;
 import com.codebyfrank.bottlepost.dto.BottleDetailResponse;
 import com.codebyfrank.bottlepost.dto.BottleResponse;
 import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
+import com.codebyfrank.bottlepost.dto.MarkGoalRequest;
 import com.codebyfrank.bottlepost.dto.UpdateEntryRequest;
 import com.codebyfrank.bottlepost.service.BottleService;
 import jakarta.validation.Valid;
@@ -35,7 +36,14 @@ public class BottleController {
     @PutMapping("/{id}/entry")
     public BottleDetailResponse updateEntry(@AuthenticationPrincipal OAuth2User user, @PathVariable UUID id,
                                             @Valid @RequestBody UpdateEntryRequest request) {
-        return bottleService.updateEntry(user.getName(), id, request.text());
+        return bottleService.updateEntry(user.getName(), id, request.text(), request.goals());
+    }
+
+    @PutMapping("/{id}/entry/goals/{position}")
+    public BottleDetailResponse markGoal(@AuthenticationPrincipal OAuth2User user, @PathVariable UUID id,
+                                         @PathVariable int position,
+                                         @Valid @RequestBody MarkGoalRequest request) {
+        return bottleService.markGoal(user.getName(), id, position, request.reached());
     }
 
     @PostMapping
