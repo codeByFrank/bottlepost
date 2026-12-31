@@ -15,6 +15,8 @@ import WritingCountdown from './WritingCountdown'
 type BottleDetailViewProps = {
     bottleId: string
     onClose: () => void
+    /** True right after the user created this bottle: the page then starts with the invite link. */
+    justCreated?: boolean
 }
 
 type State =
@@ -22,17 +24,19 @@ type State =
     | { kind: 'loaded'; bottle: BottleDetail }
     | { kind: 'error'; message: string }
 
-export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleDetailViewProps>) {
+export default function BottleDetailView({ bottleId, onClose, justCreated = false }: Readonly<BottleDetailViewProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
     const [thrownBack, setThrownBack] = useState(false)
     const noticeRef = useRef<HTMLParagraphElement>(null)
 
-    // After throwing back, the page changes completely; the focus moves to the message that says so.
+    const loaded = state.kind === 'loaded'
+
+    // After creating or throwing back, the page is new to the user; the focus moves to the message that says so.
     useEffect(() => {
-        if (thrownBack) {
+        if (loaded && (thrownBack || justCreated)) {
             noticeRef.current?.focus()
         }
-    }, [thrownBack])
+    }, [loaded, thrownBack, justCreated])
 
     // Loads the bottle; also called when a countdown runs out, because only the server decides the new state.
     const load = useCallback(() => {
@@ -83,15 +87,24 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
         )
     }
 
+    let notice: string | null = null
+    if (thrownBack) {
+        notice = `The bottle is back on the beach. Round ${bottle.round} is open for writing.`
+    } else if (justCreated) {
+        notice = 'Your bottle is ready. Invite your group with the link below.'
+    }
+    // Right after creating, inviting comes first; later the link sits at the end of the page.
+    const inviteFirst = justCreated && bottle.createdByMe
+
     return (
         <section className="card bottle-page" aria-labelledby="bottle-detail">
             <BackButton onClick={onClose} />
             <header className="page-head">
                 <p className="eyebrow">{withRound(bottle.round, 'Open for writing')}</p>
                 <h2 id="bottle-detail">{bottle.title}</h2>
-                {thrownBack && (
-                    <p ref={noticeRef} tabIndex={-1} role="status" className="thrown-back">
-                        The bottle is back on the beach. Round {bottle.round} is open for writing.
+                {notice && (
+                    <p ref={noticeRef} tabIndex={-1} role="status" className="page-notice">
+                        {notice}
                     </p>
                 )}
                 <WritingCountdown
@@ -105,6 +118,7 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
                     {formatDate(bottle.opensAt)}, and nobody can read it, not even you.
                 </p>
             </header>
+            {inviteFirst && <InviteLink bottleId={bottle.id} />}
             <EntryEditor
                 bottleId={bottle.id}
                 initialText={bottle.text ?? ''}
@@ -113,7 +127,7 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
                 onSaved={(saved) => setState({ kind: 'loaded', bottle: saved })}
             />
             <MemberList members={bottle.members} />
-            {bottle.createdByMe && <InviteLink bottleId={bottle.id} />}
+            {bottle.createdByMe && !inviteFirst && <InviteLink bottleId={bottle.id} />}
             <EarlierRounds rounds={bottle.earlierRounds} />
         </section>
     )

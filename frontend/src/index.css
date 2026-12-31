@@ -703,10 +703,6 @@ legend {
   margin-top: 4px;
 }
 
-.created {
-  margin-top: 12px;
-}
-
 /* ---------- the sheet of paper people write on ---------- */
 .sheet {
   display: flex;
@@ -1854,12 +1850,12 @@ button.stamp:hover:not(:disabled) {
   margin-top: 10px;
 }
 
-.thrown-back {
+.page-notice {
   margin-top: 10px;
   font-weight: 700;
 }
 
-.thrown-back:focus-visible {
+.page-notice:focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 4px;
   border-radius: 4px;
@@ -1966,7 +1962,36 @@ button.stamp:hover:not(:disabled) {
   height: auto;
 }
 
-.card.created {
-  margin-top: 0;
+/* ---------- the two dates of a round, shown before saving ---------- */
+.timeline {
+  padding: 12px 14px;
+  border: 1.5px dashed var(--hairline);
+  border-radius: 10px;
+}
+
+.timeline dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 14px;
+  margin: 0;
+}
+
+.timeline dt {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.timeline dd {
+  margin: 2px 0 0;
+  font-size: 14px;
   font-weight: 700;
+}
+
+.timeline-zone {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--soft);
 }

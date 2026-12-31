@@ -35,6 +35,16 @@ export function firstOpeningDay(writingPeriod: WritingPeriod, today: Date = new 
     return `${date.getFullYear()}-${month}-${day}`
 }
 
+/** The moment the writing period ends if the bottle is created right now. */
+export function sealingMoment(writingPeriod: WritingPeriod, now: Date = new Date()): Date {
+    return addDays(now, periodDays(writingPeriod))
+}
+
+/** The browser's time zone, e.g. "Europe/Berlin", so that the user knows which clock the dates mean. */
+export function browserTimeZone(): string {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone
+}
+
 /** The day the writing period ends, as shown to the user. */
 export function sealingDay(writingPeriod: WritingPeriod, today: Date = new Date()): string {
     return formatDate(addDays(today, periodDays(writingPeriod)).toISOString())

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { WRITING_PERIODS, type WritingPeriod } from '../api/bottles'
-import { firstOpeningDay } from '../rounds'
+import { formatDateTime } from '../format'
+import { browserTimeZone, firstOpeningDay, sealingMoment, startOfDayInBrowserTimeZone } from '../rounds'
 
 type PeriodFieldsProps = {
     /** Makes the ids and the radio group name unique when two forms are on one page. */
@@ -57,6 +58,24 @@ export default function PeriodFields({
                     onChange={(event) => onOpeningDateChange(event.target.value)}
                 />
                 {fieldErrors.opensAt && <p role="alert">{fieldErrors.opensAt}</p>}
+            </div>
+
+            <div className="timeline">
+                <dl>
+                    <div>
+                        <dt>Sealed</dt>
+                        <dd>{formatDateTime(sealingMoment(writingPeriod).toISOString())}</dd>
+                    </div>
+                    <div>
+                        <dt>Opens</dt>
+                        <dd>
+                            {openingDate
+                                ? formatDateTime(startOfDayInBrowserTimeZone(openingDate))
+                                : 'Choose an opening date'}
+                        </dd>
+                    </div>
+                </dl>
+                <p className="timeline-zone">Your local time ({browserTimeZone()})</p>
             </div>
         </>
     )
