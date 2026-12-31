@@ -3,7 +3,7 @@ import type { Bottle, BottleState } from './api/bottles'
 import { seaLayout, seaSummary } from './sea'
 
 function bottle(title: string, state: BottleState, opensAt: string, writingEndsAt = '2026-01-01T00:00:00Z'): Bottle {
-    return { id: title, title, state, opensAt, writingEndsAt }
+    return { id: title, title, round: 1, state, opensAt, writingEndsAt }
 }
 
 describe('seaLayout', () => {

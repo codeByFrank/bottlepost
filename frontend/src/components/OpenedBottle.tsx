@@ -2,14 +2,18 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { markGoal, type BottleDetail } from '../api/bottles'
 import { formatDate } from '../format'
 import { firstPhase, MAX_FLYING_NOTES, openingSchedule, type OpeningPhase } from '../opening'
+import { withRound } from '../rounds'
 import Bottle from './Bottle'
+import EarlierRounds from './EarlierRounds'
 import EntryList from './EntryList'
 import MemberList from './MemberList'
+import ThrowBackForm from './ThrowBackForm'
 
 type OpenedBottleProps = {
     bottle: BottleDetail
     backButton: ReactNode
     onChange: (bottle: BottleDetail) => void
+    onThrownBack: (bottle: BottleDetail) => void
 }
 
 // Where the little rolls fly: sideways (dx), how high (up) and how much they turn (rot).
@@ -27,7 +31,7 @@ function prefersReducedMotion(): boolean {
 
 // The opening moment. The entries are in the page from the start, so screen readers can read them
 // at once; the animation only hides them visually until they unroll. Nothing is stored in the browser.
-export default function OpenedBottle({ bottle, backButton, onChange }: Readonly<OpenedBottleProps>) {
+export default function OpenedBottle({ bottle, backButton, onChange, onThrownBack }: Readonly<OpenedBottleProps>) {
     const entries = bottle.entries ?? []
     const [reducedMotion] = useState(prefersReducedMotion)
     const [phase, setPhase] = useState<OpeningPhase>(() => firstPhase(reducedMotion))
@@ -61,7 +65,7 @@ export default function OpenedBottle({ bottle, backButton, onChange }: Readonly<
         >
             {backButton}
             <header className="page-head page-head-centered">
-                <p className="eyebrow">Opened on {formatDate(bottle.opensAt)}</p>
+                <p className="eyebrow">{withRound(bottle.round, `Opened on ${formatDate(bottle.opensAt)}`)}</p>
                 <h2 id="bottle-detail">{bottle.title}</h2>
             </header>
 
@@ -101,6 +105,15 @@ export default function OpenedBottle({ bottle, backButton, onChange }: Readonly<
 
             <EntryList entries={entries} onMark={mark} />
             <MemberList members={bottle.members} />
+            {/* Shown once the opening moment is over, so nothing distracts from the entries. */}
+            {phase === 'read' && (
+                <>
+                    <EarlierRounds rounds={bottle.earlierRounds} />
+                    {bottle.createdByMe && (
+                        <ThrowBackForm bottleId={bottle.id} round={bottle.round} onThrownBack={onThrownBack} />
+                    )}
+                </>
+            )}
         </section>
     )
 }

@@ -27,6 +27,8 @@ export const WRITING_PERIODS: ReadonlyArray<{ value: WritingPeriod; label: strin
 export type Bottle = {
     id: string
     title: string
+    /** The number of the current round; 1 until the bottle is thrown back for the first time. */
+    round: number
     writingEndsAt: string
     opensAt: string
     state: BottleState
@@ -52,6 +54,14 @@ export type Entry = {
     goals: Goal[]
 }
 
+/** An opened round before the current one, with the entries the user may read. */
+export type Round = {
+    number: number
+    writingEndsAt: string
+    opensAt: string
+    entries: Entry[]
+}
+
 export type BottleDetail = Bottle & {
     serverTime: string
     createdByMe: boolean
@@ -59,6 +69,7 @@ export type BottleDetail = Bottle & {
     text?: string
     goals?: Goal[]
     entries?: Entry[]
+    earlierRounds: Round[]
 }
 
 export type CreateBottleRequest = {
@@ -95,6 +106,17 @@ export async function markGoal(id: string, position: number, reached: boolean): 
         throw new Error('Invalid goal position.')
     }
     const response = await api.put<BottleDetail>(`${bottlePath(id)}/entry/goals/${position}`, { reached })
+    return response.data
+}
+
+export type ThrowBackRequest = {
+    writingPeriod: WritingPeriod
+    opensAt: string
+}
+
+/** Starts a new round of an opened bottle. Only the creator may do this; the server checks it. */
+export async function throwBack(id: string, request: ThrowBackRequest): Promise<BottleDetail> {
+    const response = await api.post<BottleDetail>(`${bottlePath(id)}/rounds`, request)
     return response.data
 }
 

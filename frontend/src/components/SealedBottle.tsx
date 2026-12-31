@@ -2,7 +2,9 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { BottleDetail } from '../api/bottles'
 import { formatRemaining, shoreProgress, useServerNow } from '../countdown'
 import { formatDate } from '../format'
+import { withRound } from '../rounds'
 import Bottle from './Bottle'
+import EarlierRounds from './EarlierRounds'
 import MemberList from './MemberList'
 
 type SealedBottleProps = {
@@ -20,7 +22,7 @@ export default function SealedBottle({ bottle, backButton, onOpened }: Readonly<
         <section className="card bottle-page bottle-page-sealed" aria-labelledby="bottle-detail">
             <div className="sealed-sky">
                 {backButton}
-                <p className="eyebrow">Sealed</p>
+                <p className="eyebrow">{withRound(bottle.round, 'Sealed')}</p>
                 <h2 id="bottle-detail">{bottle.title}</h2>
                 <p className="sealed-label">Opens in</p>
                 <p className="countdown">{formatRemaining(Date.parse(bottle.opensAt) - now)}</p>
@@ -50,6 +52,7 @@ export default function SealedBottle({ bottle, backButton, onOpened }: Readonly<
                     </div>
                 </div>
                 <MemberList members={bottle.members} />
+                <EarlierRounds rounds={bottle.earlierRounds} />
             </div>
         </section>
     )
