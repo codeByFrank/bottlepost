@@ -5,7 +5,7 @@ import NewBottleForm from './components/NewBottleForm'
 import BottleList from './components/BottleList'
 import BottleDetailView from './components/BottleDetailView'
 import DemoBanner from './components/DemoBanner'
-import Bottle from './components/Bottle'
+import Bottle, { type BottleLook } from './components/Bottle'
 import { joinBottle } from './api/bottles'
 import { hasPendingInvite, rememberInviteFromUrl, takePendingInvite } from './invite'
 import type { SeaView } from './sea'
@@ -15,6 +15,13 @@ type State =
     | { kind: 'loggedOut'; invited: boolean }
     | { kind: 'loggedIn'; me: Me }
     | { kind: 'error'; message: string }
+
+// How a bottle works, in the order it happens. Shown before the login.
+const PHASES: ReadonlyArray<{ look: BottleLook; title: string; text: string }> = [
+    { look: 'notes', title: 'Write', text: 'While the bottle is open for writing, you can change your own entry.' },
+    { look: 'sealed', title: 'Sealed', text: 'Then it is sealed. Nobody can read the entries, not even you.' },
+    { look: 'glowing', title: 'Read together', text: 'On the opening date, the whole group reads all entries.' },
+]
 
 export default function App() {
     const [state, setState] = useState<State>({ kind: 'loading' })
@@ -90,9 +97,18 @@ export default function App() {
                     <section className="card welcome" aria-labelledby="welcome">
                         <Bottle look="sealed" moving />
                         <h2 id="welcome" className="welcome-title">A message in a bottle for your group</h2>
-                        <p className="welcome-lede">
-                            Until the opening date nobody can read the entries. Not even you.
-                        </p>
+                        <p className="welcome-lede">Write now. Read together on the opening date.</p>
+                        <ol className="phases">
+                            {PHASES.map((phase) => (
+                                <li key={phase.title}>
+                                    <Bottle look={phase.look} />
+                                    <div>
+                                        <h3>{phase.title}</h3>
+                                        <p>{phase.text}</p>
+                                    </div>
+                                </li>
+                            ))}
+                        </ol>
                         {state.invited && <p role="status">You have been invited to a bottle. Log in to join it.</p>}
                         <a className="button button-primary" href={LOGIN_URL}>Log in with GitHub</a>
                     </section>
@@ -146,6 +162,7 @@ export default function App() {
                 {state.kind === 'error' && <p className="card" role="alert">{state.message}</p>}
             </main>
             <footer className="footer">
+                <p>Bottlepost is not a replacement for a will.</p>
                 <p>Developed by Frank David Lee.</p>
             </footer>
         </div>
