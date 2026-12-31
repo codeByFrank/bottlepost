@@ -1941,3 +1941,32 @@ button.stamp:hover:not(:disabled) {
   background: var(--paper);
   color: var(--accent-on-paper);
 }
+
+/* ---------- shore first: new bottle on demand ---------- */
+.bottles-head h2 {
+  flex: 1 1 auto;
+}
+
+.new-bottle-button {
+  min-height: 36px;
+  padding: 0 16px;
+}
+
+.bottles-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0 10px;
+  text-align: center;
+}
+
+.bottles-empty .bottle-icon {
+  width: 44px;
+  height: auto;
+}
+
+.card.created {
+  margin-top: 0;
+  font-weight: 700;
+}

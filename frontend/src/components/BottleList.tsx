@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getMyBottles, type Bottle as BottleData } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { bottleStatus } from '../bottleStatus'
@@ -15,6 +15,10 @@ type BottleListProps = {
     view: SeaView
     onViewChange: (view: SeaView) => void
     onSelect: (bottleId: string) => void
+    /** Opens the form for a new bottle. */
+    onNew: () => void
+    /** Puts the keyboard focus on the "new bottle" button, after the form was closed. */
+    focusNew?: boolean
 }
 
 const VIEWS: ReadonlyArray<{ value: SeaView; label: string }> = [
@@ -22,8 +26,10 @@ const VIEWS: ReadonlyArray<{ value: SeaView; label: string }> = [
     { value: 'list', label: 'List' },
 ]
 
-export default function BottleList({ view, onViewChange, onSelect }: Readonly<BottleListProps>) {
+export default function BottleList({ view, onViewChange, onSelect, onNew, focusNew = false }: Readonly<BottleListProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
+    const newButtonRef = useRef<HTMLButtonElement>(null)
+    const empty = state.kind === 'loaded' && state.bottles.length === 0
 
     useEffect(() => {
         void getMyBottles()
@@ -31,27 +37,47 @@ export default function BottleList({ view, onViewChange, onSelect }: Readonly<Bo
             .catch((error: unknown) => setState({ kind: 'error', message: getErrorMessage(error) }))
     }, [])
 
+    // With no bottles the button is a different one in the empty state, so this runs again once loaded.
+    useEffect(() => {
+        if (focusNew) {
+            newButtonRef.current?.focus()
+        }
+    }, [focusNew, empty])
+
     return (
         <section className="card bottles" aria-labelledby="my-bottles">
             <div className="bottles-head">
                 <h2 id="my-bottles">My bottles</h2>
-                <div className="seg" role="group" aria-label="Show bottles as">
-                    {VIEWS.map((option) => (
-                        <button
-                            key={option.value}
-                            type="button"
-                            aria-pressed={view === option.value}
-                            onClick={() => onViewChange(option.value)}
-                        >
-                            {option.label}
-                        </button>
-                    ))}
-                </div>
+                {!empty && (
+                    <button ref={newButtonRef} type="button" className="button-primary new-bottle-button" onClick={onNew}>
+                        New bottle
+                    </button>
+                )}
+                {!empty && (
+                    <div className="seg" role="group" aria-label="Show bottles as">
+                        {VIEWS.map((option) => (
+                            <button
+                                key={option.value}
+                                type="button"
+                                aria-pressed={view === option.value}
+                                onClick={() => onViewChange(option.value)}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
             {state.kind === 'loading' && <p>Loading your bottles …</p>}
             {state.kind === 'error' && <p role="alert">{state.message}</p>}
-            {state.kind === 'loaded' && state.bottles.length === 0 && (
-                <p>No bottles yet. Write your first one above.</p>
+            {empty && (
+                <div className="bottles-empty">
+                    <Bottle look="notes" />
+                    <p>No bottles yet. Write now, read on the opening date.</p>
+                    <button ref={newButtonRef} type="button" className="button-primary" onClick={onNew}>
+                        Write your first bottle
+                    </button>
+                </div>
             )}
             {state.kind === 'loaded' && state.bottles.length > 0 && view === 'sea' && (
                 <BottleSea bottles={state.bottles} onSelect={onSelect} />

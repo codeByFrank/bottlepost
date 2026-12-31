@@ -3,6 +3,7 @@ import { getBottle, type BottleDetail } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
 import { withRound } from '../rounds'
+import BackButton from './BackButton'
 import EarlierRounds from './EarlierRounds'
 import EntryEditor from './EntryEditor'
 import InviteLink from './InviteLink'
@@ -20,24 +21,6 @@ type State =
     | { kind: 'loading' }
     | { kind: 'loaded'; bottle: BottleDetail }
     | { kind: 'error'; message: string }
-
-function BackButton({ onClick }: Readonly<{ onClick: () => void }>) {
-    return (
-        <button type="button" className="back" onClick={onClick}>
-            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
-                <path
-                    d="M11.5 4.5 6 10l5.5 5.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                />
-            </svg>
-            My bottles
-        </button>
-    )
-}
 
 export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleDetailViewProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
