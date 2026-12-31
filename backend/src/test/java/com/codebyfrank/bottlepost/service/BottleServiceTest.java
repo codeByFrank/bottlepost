@@ -71,7 +71,7 @@ class BottleServiceTest {
         Instant opensAt = Instant.parse("2030-01-01T00:00:00Z");
 
         BottleResponse response = service.create("1001",
-                new CreateBottleRequest("  Us in four years ", "Dear future us", WritingPeriod.ONE_WEEK, opensAt, null));
+                new CreateBottleRequest("  Us in four years ", "Dear future us", WritingPeriod.ONE_WEEK, opensAt, null, null));
 
         assertThat(response.title()).isEqualTo("Us in four years");
         assertThat(response.opensAt()).isEqualTo(opensAt);
@@ -101,7 +101,7 @@ class BottleServiceTest {
     @Test
     void create_withOpeningDateAtTheEndOfTheWritingPeriod_isRejected() {
         CreateBottleRequest request = new CreateBottleRequest("Title", "Text", WritingPeriod.ONE_DAY,
-                NOW.plus(Duration.ofDays(1)), null);
+                NOW.plus(Duration.ofDays(1)), null, null);
 
         assertThatThrownBy(() -> service.create("1001", request))
                 .isInstanceOf(InvalidFieldException.class)
@@ -112,7 +112,7 @@ class BottleServiceTest {
     @Test
     void create_withOpeningDateOneSecondAfterTheWritingPeriod_isAccepted() {
         CreateBottleRequest request = new CreateBottleRequest("Title", "Text", WritingPeriod.ONE_DAY,
-                NOW.plus(Duration.ofDays(1)).plusSeconds(1), null);
+                NOW.plus(Duration.ofDays(1)).plusSeconds(1), null, null);
 
         assertThat(service.create("1001", request).state()).isEqualTo(BottleState.WRITING);
     }
@@ -167,8 +167,8 @@ class BottleServiceTest {
         BottleDetailResponse response = service.get("1001", round.getBottle().getId());
 
         assertThat(response.entries()).containsExactly(
-                new EntryResponse("Mira Example", true, "Dear future us", List.of()),
-                new EntryResponse("Lea Example", false, "Lea's words", List.of()));
+                new EntryResponse("Mira Example", true, "Dear future us", List.of(), null),
+                new EntryResponse("Lea Example", false, "Lea's words", List.of(), null));
     }
 
     @Test
@@ -223,7 +223,8 @@ class BottleServiceTest {
         Round round = ownRound(NOW.plusSeconds(1), NOW.plusSeconds(86400));
         Entry entry = entryRepository.findByRoundAndAuthor_GithubId(round, "1001").orElseThrow();
 
-        BottleDetailResponse response = service.updateEntry("1001", round.getBottle().getId(), "New words", null);
+        BottleDetailResponse response = service.updateEntry("1001", round.getBottle().getId(), "New words", null,
+                null);
 
         assertThat(response.text()).isEqualTo("New words");
         assertThat(response.serverTime()).isEqualTo(NOW);
@@ -237,7 +238,7 @@ class BottleServiceTest {
         Round round = ownRound(NOW.plusSeconds(1), NOW.plusSeconds(86400));
         when(entryRepository.findByRoundAndAuthor_GithubId(round, "1001")).thenReturn(Optional.empty());
 
-        service.updateEntry("1001", round.getBottle().getId(), "First words", null);
+        service.updateEntry("1001", round.getBottle().getId(), "First words", null, null);
 
         ArgumentCaptor<Entry> entry = ArgumentCaptor.forClass(Entry.class);
         verify(entryRepository, times(1)).save(entry.capture());
@@ -250,7 +251,7 @@ class BottleServiceTest {
         Round round = ownRound(NOW, NOW.plusSeconds(86400));
         UUID bottleId = round.getBottle().getId();
 
-        assertThatThrownBy(() -> service.updateEntry("1001", bottleId, "Too late", null))
+        assertThatThrownBy(() -> service.updateEntry("1001", bottleId, "Too late", null, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
         verify(entryRepository, never()).save(any());
@@ -279,7 +280,7 @@ class BottleServiceTest {
         UUID bottleId = UUID.randomUUID();
         when(roundRepository.findCurrentRoundOfMemberBottle(bottleId, "1001")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.updateEntry("1001", bottleId, "Hello", null))
+        assertThatThrownBy(() -> service.updateEntry("1001", bottleId, "Hello", null, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verify(entryRepository, never()).save(any());
@@ -288,7 +289,7 @@ class BottleServiceTest {
     @Test
     void create_withGoals_savesThemStrippedAndInOrder() {
         service.create("1001", new CreateBottleRequest("Title", "Text", WritingPeriod.ONE_DAY,
-                NOW.plus(Duration.ofDays(30)), List.of(" Run a marathon ", "Learn Spanish")));
+                NOW.plus(Duration.ofDays(30)), List.of(" Run a marathon ", "Learn Spanish"), null));
 
         ArgumentCaptor<Entry> entry = ArgumentCaptor.forClass(Entry.class);
         verify(entryRepository).save(entry.capture());
@@ -328,7 +329,7 @@ class BottleServiceTest {
         entry.replaceGoals(List.of("Old goal", "Second goal"));
 
         BottleDetailResponse response = service.updateEntry("1001", round.getBottle().getId(), "Words",
-                List.of(" New goal "));
+                List.of(" New goal "), null);
 
         assertThat(entry.getGoals()).extracting(Goal::getText).containsExactly("New goal");
         assertThat(response.goals()).containsExactly(new GoalResponse(1, "New goal", null));
@@ -340,7 +341,7 @@ class BottleServiceTest {
         Entry entry = ownEntry(round);
         entry.replaceGoals(List.of("Keep me"));
 
-        service.updateEntry("1001", round.getBottle().getId(), "Words", null);
+        service.updateEntry("1001", round.getBottle().getId(), "Words", null, null);
 
         assertThat(entry.getGoals()).extracting(Goal::getText).containsExactly("Keep me");
     }
@@ -351,7 +352,7 @@ class BottleServiceTest {
         Entry entry = ownEntry(round);
         entry.replaceGoals(List.of("Remove me"));
 
-        service.updateEntry("1001", round.getBottle().getId(), "Words", List.of());
+        service.updateEntry("1001", round.getBottle().getId(), "Words", List.of(), null);
 
         assertThat(entry.getGoals()).isEmpty();
     }
@@ -497,7 +498,8 @@ class BottleServiceTest {
         assertThat(response.round()).isEqualTo(2);
         assertThat(response.state()).isEqualTo(BottleState.WRITING);
         assertThat(response.earlierRounds()).containsExactly(new RoundResponse(1, first.getWritingEndsAt(),
-                first.getOpensAt(), List.of(new EntryResponse("Mira Example", true, "Round one words", List.of()))));
+                first.getOpensAt(),
+                List.of(new EntryResponse("Mira Example", true, "Round one words", List.of(), null))));
     }
 
     @Test

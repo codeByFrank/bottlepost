@@ -102,6 +102,7 @@ erDiagram
 - The user table is called `app_user`, because `user` is a reserved word in PostgreSQL.
 - Members and invitations (S1) have their own tables `bottle_member` and `invitation` (migration `V2`); the existing tables stay as they are. The creator is the first member. An invite code is 32 random hex characters from `UUID.randomUUID()` (122 random bits).
 - Goals (S7) have their own table `goal` (migration `V3`): at most 5 per entry, numbered 1 to 5 by `position`, at most 100 characters each. `reached` is `null` until the author marks the goal after the opening. Goals belong to the entry and follow its rules: the author sees their own goals while `WRITING`, nobody sees any while `SEALED`, and from the opening date everyone sees all goals with the entries. When an entry is saved with a new list, existing goals are changed in place and the rest removed, so the unique `(entry_id, position)` is never broken in between.
+- A memory link belongs to an entry (migration `V4`): three optional columns `link_url` (https only, at most 2,048 characters), `link_label` (80) and `link_note` (240); label and note only exist together with a url. The server checks scheme, host, lengths and rejects urls with a user name or password; it only stores the url as text and never sends a request to it. The link follows the rules of the entry text: only its author sees it while writing, nobody while sealed, every member of the round after the opening. It is never part of the list of bottles.
 - Who may see a bottle is decided by membership: list and detail only return bottles the user is a member of.
 - To show who has already written, the server reads only the author ids of a round's entries, never the other texts.
 - All times are stored in UTC and converted to the browser's time zone only in the frontend.
@@ -114,10 +115,10 @@ erDiagram
 | `POST /logout` | End the session |
 | `GET /api/me` | The logged-in user |
 | `GET /api/bottles` | Bottles I am a member of, with title, round number, writing end, opening date and state of the current round, without text |
-| `POST /api/bottles` | Create a bottle (title, text, optional goals, writing period, opening date after the writing period) |
+| `POST /api/bottles` | Create a bottle (title, text, optional goals, optional memory link, writing period, opening date after the writing period) |
 | `GET /api/bottles/{id}` | One bottle with its members and who has already written; the own text while `WRITING` and when `OPENED`, never while `SEALED`; never another member's text before the opening date; from the opening date all entries with their authors; always the server's current time (`serverTime`), so the countdown also matches in demo mode; all of this for the current round (`round`), plus the earlier rounds the user may read (`earlierRounds`) with their entries |
 | `POST /api/bottles/{id}/rounds` | Throw an opened bottle back (S10) with `{ writingPeriod, opensAt }`: starts the next round; only the creator (otherwise `404`); only when the current round is `OPENED` (otherwise `409`); the opening date must be after the new writing period (`400`) |
-| `PUT /api/bottles/{id}/entry` | Write or change the own entry, for every member; only while `WRITING`, otherwise `409`; an optional `goals` list replaces the own goals (missing: unchanged, empty: removed) |
+| `PUT /api/bottles/{id}/entry` | Write or change the own entry, for every member; only while `WRITING`, otherwise `409`; an optional `goals` list replaces the own goals (missing: unchanged, empty: removed); an optional `link` with `{ url, label, note }` sets the memory link (missing: unchanged, empty `url`: removed, not allowed: `400` with the field error `link.url`) |
 | `PUT /api/bottles/{id}/entry/goals/{position}` | Mark one of the own goals with `{ reached }`; only when `OPENED`, otherwise `409`; an unknown position gives `404` |
 | `GET /api/demo`, `POST /api/demo/forward`, `POST /api/demo/reset` | Demo mode only (S3): show, move forward (`ONE_DAY`, `ONE_WEEK`) or reset the clock; `404` when demo mode is off |
 | `GET /api/bottles/{id}/invite` | The invite code; only for the creator |

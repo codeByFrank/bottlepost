@@ -43,6 +43,15 @@ public class Entry {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "link_url")
+    private String linkUrl;
+
+    @Column(name = "link_label")
+    private String linkLabel;
+
+    @Column(name = "link_note")
+    private String linkNote;
+
     @OneToMany(mappedBy = "entry", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position")
     private List<Goal> goals = new ArrayList<>();
@@ -58,6 +67,17 @@ public class Entry {
     public void changeText(String text, Instant updatedAt) {
         this.text = text;
         this.updatedAt = updatedAt;
+    }
+
+    /** Sets the memory link, or removes it when {@code link} is null. */
+    public void changeMemoryLink(MemoryLink link) {
+        this.linkUrl = link == null ? null : link.url();
+        this.linkLabel = link == null ? null : link.label();
+        this.linkNote = link == null ? null : link.note();
+    }
+
+    public Optional<MemoryLink> getMemoryLink() {
+        return linkUrl == null ? Optional.empty() : Optional.of(new MemoryLink(linkUrl, linkLabel, linkNote));
     }
 
     public List<Goal> getGoals() {

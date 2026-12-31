@@ -37,7 +37,7 @@ public class BottleController {
     @PutMapping("/{id}/entry")
     public BottleDetailResponse updateEntry(@AuthenticationPrincipal OAuth2User user, @PathVariable UUID id,
                                             @Valid @RequestBody UpdateEntryRequest request) {
-        return bottleService.updateEntry(user.getName(), id, request.text(), request.goals());
+        return bottleService.updateEntry(user.getName(), id, request.text(), request.goals(), request.link());
     }
 
     @PutMapping("/{id}/entry/goals/{position}")

@@ -1,6 +1,7 @@
 package com.codebyfrank.bottlepost.dto;
 
 import com.codebyfrank.bottlepost.model.WritingPeriod;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -25,5 +26,8 @@ public record CreateBottleRequest(
 
         @Size(max = 5, message = "An entry can have at most 5 goals.")
         List<@NotBlank(message = "A goal cannot be empty.")
-             @Size(max = 100, message = "A goal can have at most 100 characters.") String> goals) {
+             @Size(max = 100, message = "A goal can have at most 100 characters.") String> goals,
+
+        @Valid
+        MemoryLinkRequest link) {
 }
