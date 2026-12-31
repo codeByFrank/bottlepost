@@ -1,18 +1,20 @@
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { createBottle, type Bottle, type WritingPeriod } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
-import { formatDateTime } from '../format'
 import { goalsError } from '../goals'
 import { sealingDay, startOfDayInBrowserTimeZone } from '../rounds'
+import BackButton from './BackButton'
 import GoalsEditor from './GoalsEditor'
 import PeriodFields from './PeriodFields'
 import WritingPrompt from './WritingPrompt'
 
 type NewBottleFormProps = {
-    onCreated?: (bottle: Bottle) => void
+    onCreated: (bottle: Bottle) => void
+    /** Leaves the form without creating a bottle. */
+    onClose: () => void
 }
 
-export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps>) {
+export default function NewBottleForm({ onCreated, onClose }: Readonly<NewBottleFormProps>) {
     const [title, setTitle] = useState('')
     const [text, setText] = useState('')
     const [goals, setGoals] = useState<string[]>([])
@@ -21,14 +23,18 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
     const [saving, setSaving] = useState(false)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [error, setError] = useState<string | null>(null)
-    const [created, setCreated] = useState<Bottle | null>(null)
+    const titleRef = useRef<HTMLInputElement>(null)
+
+    // The form replaces the list, so the keyboard focus moves into it.
+    useEffect(() => {
+        titleRef.current?.focus()
+    }, [])
 
     async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         setSaving(true)
         setFieldErrors({})
         setError(null)
-        setCreated(null)
         try {
             const bottle = await createBottle({
                 title,
@@ -37,25 +43,20 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
                 opensAt: openingDate ? startOfDayInBrowserTimeZone(openingDate) : '',
                 goals,
             })
-            setCreated(bottle)
-            setTitle('')
-            setText('')
-            setGoals([])
-            setOpeningDate('')
-            onCreated?.(bottle)
+            onCreated(bottle)
         } catch (caught) {
             const errors = getFieldErrors(caught)
             setFieldErrors(errors)
             if (Object.keys(errors).length === 0) {
                 setError(getErrorMessage(caught))
             }
-        } finally {
             setSaving(false)
         }
     }
 
     return (
         <form className="card new-bottle" onSubmit={(event) => void handleSubmit(event)} noValidate>
+            <BackButton onClick={onClose} />
             <header className="page-head">
                 <p className="eyebrow">New bottle</p>
                 <h2>Write now, read later</h2>
@@ -66,6 +67,7 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
                     <label htmlFor="title">Title</label>
                     <input
                         id="title"
+                        ref={titleRef}
                         value={title}
                         maxLength={100}
                         placeholder="e.g. Us four in four years"
@@ -106,11 +108,6 @@ export default function NewBottleForm({ onCreated }: Readonly<NewBottleFormProps
             </button>
 
             {error && <p role="alert">{error}</p>}
-            {created && (
-                <p role="status" className="created">
-                    “{created.title}” is open for writing until {formatDateTime(created.writingEndsAt)}.
-                </p>
-            )}
         </form>
     )
 }

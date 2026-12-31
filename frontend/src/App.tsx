@@ -8,6 +8,7 @@ import DemoBanner from './components/DemoBanner'
 import Bottle from './components/Bottle'
 import { joinBottle } from './api/bottles'
 import { hasPendingInvite, rememberInviteFromUrl, takePendingInvite } from './invite'
+import { formatDateTime } from './format'
 import type { SeaView } from './sea'
 
 type State =
@@ -23,6 +24,15 @@ export default function App() {
     const [joinError, setJoinError] = useState<string | null>(null)
     // Kept only while the page is open; nothing is stored in the browser.
     const [view, setView] = useState<SeaView>('sea')
+    const [writingNew, setWritingNew] = useState(false)
+    // True once the form was closed, so the focus returns to the button that opened it.
+    const [focusNew, setFocusNew] = useState(false)
+    const [createdNotice, setCreatedNotice] = useState<string | null>(null)
+
+    function closeNewBottle() {
+        setWritingNew(false)
+        setFocusNew(true)
+    }
 
     useEffect(() => {
         rememberInviteFromUrl()
@@ -50,6 +60,8 @@ export default function App() {
         try {
             await logout()
             setSelectedBottleId(null)
+            setWritingNew(false)
+            setCreatedNotice(null)
             setState({ kind: 'loggedOut', invited: false })
         } catch (error) {
             setState({ kind: 'error', message: getErrorMessage(error) })
@@ -94,21 +106,45 @@ export default function App() {
                                 <button type="button" onClick={() => setJoinError(null)}>OK</button>
                             </p>
                         )}
-                        {selectedBottleId === null ? (
+                        {selectedBottleId === null && writingNew && (
+                            <NewBottleForm
+                                onClose={closeNewBottle}
+                                onCreated={(bottle) => {
+                                    setCreatedNotice(
+                                        `“${bottle.title}” is open for writing until ${formatDateTime(bottle.writingEndsAt)}.`,
+                                    )
+                                    setRefreshKey((key) => key + 1)
+                                    closeNewBottle()
+                                }}
+                            />
+                        )}
+                        {selectedBottleId === null && !writingNew && (
                             <>
-                                <NewBottleForm onCreated={() => setRefreshKey((key) => key + 1)} />
+                                {createdNotice && <p className="card created" role="status">{createdNotice}</p>}
                                 <BottleList
                                     key={refreshKey}
                                     view={view}
                                     onViewChange={setView}
-                                    onSelect={setSelectedBottleId}
+                                    onSelect={(bottleId) => {
+                                        setCreatedNotice(null)
+                                        setSelectedBottleId(bottleId)
+                                    }}
+                                    onNew={() => {
+                                        setCreatedNotice(null)
+                                        setWritingNew(true)
+                                    }}
+                                    focusNew={focusNew}
                                 />
                             </>
-                        ) : (
+                        )}
+                        {selectedBottleId !== null && (
                             <BottleDetailView
                                 key={`${selectedBottleId}-${refreshKey}`}
                                 bottleId={selectedBottleId}
-                                onClose={() => setSelectedBottleId(null)}
+                                onClose={() => {
+                                    setFocusNew(false)
+                                    setSelectedBottleId(null)
+                                }}
                             />
                         )}
                     </>
