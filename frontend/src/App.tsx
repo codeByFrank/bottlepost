@@ -8,7 +8,6 @@ import DemoBanner from './components/DemoBanner'
 import Bottle from './components/Bottle'
 import { joinBottle } from './api/bottles'
 import { hasPendingInvite, rememberInviteFromUrl, takePendingInvite } from './invite'
-import { formatDateTime } from './format'
 import type { SeaView } from './sea'
 
 type State =
@@ -27,7 +26,8 @@ export default function App() {
     const [writingNew, setWritingNew] = useState(false)
     // True once the form was closed, so the focus returns to the button that opened it.
     const [focusNew, setFocusNew] = useState(false)
-    const [createdNotice, setCreatedNotice] = useState<string | null>(null)
+    // The bottle the user has just created; its page then starts with the invite link.
+    const [createdBottleId, setCreatedBottleId] = useState<string | null>(null)
 
     function closeNewBottle() {
         setWritingNew(false)
@@ -61,7 +61,7 @@ export default function App() {
             await logout()
             setSelectedBottleId(null)
             setWritingNew(false)
-            setCreatedNotice(null)
+            setCreatedBottleId(null)
             setState({ kind: 'loggedOut', invited: false })
         } catch (error) {
             setState({ kind: 'error', message: getErrorMessage(error) })
@@ -110,29 +110,21 @@ export default function App() {
                             <NewBottleForm
                                 onClose={closeNewBottle}
                                 onCreated={(bottle) => {
-                                    setCreatedNotice(
-                                        `“${bottle.title}” is open for writing until ${formatDateTime(bottle.writingEndsAt)}.`,
-                                    )
                                     setRefreshKey((key) => key + 1)
-                                    closeNewBottle()
+                                    setWritingNew(false)
+                                    setCreatedBottleId(bottle.id)
+                                    setSelectedBottleId(bottle.id)
                                 }}
                             />
                         )}
                         {selectedBottleId === null && !writingNew && (
                             <>
-                                {createdNotice && <p className="card created" role="status">{createdNotice}</p>}
                                 <BottleList
                                     key={refreshKey}
                                     view={view}
                                     onViewChange={setView}
-                                    onSelect={(bottleId) => {
-                                        setCreatedNotice(null)
-                                        setSelectedBottleId(bottleId)
-                                    }}
-                                    onNew={() => {
-                                        setCreatedNotice(null)
-                                        setWritingNew(true)
-                                    }}
+                                    onSelect={setSelectedBottleId}
+                                    onNew={() => setWritingNew(true)}
                                     focusNew={focusNew}
                                 />
                             </>
@@ -141,8 +133,10 @@ export default function App() {
                             <BottleDetailView
                                 key={`${selectedBottleId}-${refreshKey}`}
                                 bottleId={selectedBottleId}
+                                justCreated={selectedBottleId === createdBottleId}
                                 onClose={() => {
                                     setFocusNew(false)
+                                    setCreatedBottleId(null)
                                     setSelectedBottleId(null)
                                 }}
                             />

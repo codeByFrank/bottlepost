@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Round } from './api/bottles'
-import { firstOpeningDay, newestFirst, roundLabel, startOfDayInBrowserTimeZone, withRound } from './rounds'
+import {
+    firstOpeningDay,
+    newestFirst,
+    roundLabel,
+    sealingMoment,
+    startOfDayInBrowserTimeZone,
+    withRound,
+} from './rounds'
 
 function round(number: number): Round {
     return { number, writingEndsAt: '2024-01-08T00:00:00Z', opensAt: '2025-01-01T00:00:00Z', entries: [] }
@@ -49,5 +56,17 @@ describe('firstOpeningDay', () => {
 describe('startOfDayInBrowserTimeZone', () => {
     it('is midnight of that day in the local time zone', () => {
         expect(startOfDayInBrowserTimeZone('2030-05-04')).toBe(new Date(2030, 4, 4).toISOString())
+    })
+})
+
+describe('sealingMoment', () => {
+    it('is the same time of day after the writing period', () => {
+        expect(sealingMoment('TWO_WEEKS', new Date(2026, 11, 25, 15, 30))).toEqual(new Date(2027, 0, 8, 15, 30))
+    })
+
+    it('leaves the given date alone', () => {
+        const now = new Date(2026, 0, 1, 9)
+        sealingMoment('ONE_DAY', now)
+        expect(now).toEqual(new Date(2026, 0, 1, 9))
     })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getInviteCode } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { inviteUrl } from '../invite'
@@ -15,6 +15,8 @@ type State =
 export default function InviteLink({ bottleId }: Readonly<InviteLinkProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
     const [copied, setCopied] = useState(false)
+    const [copyFailed, setCopyFailed] = useState(false)
+    const inputRef = useRef<HTMLInputElement>(null)
 
     useEffect(() => {
         void getInviteCode(bottleId)
@@ -26,8 +28,14 @@ export default function InviteLink({ bottleId }: Readonly<InviteLinkProps>) {
         try {
             await navigator.clipboard.writeText(url)
             setCopied(true)
+            setCopyFailed(false)
         } catch {
+            // The browser can refuse access to the clipboard. Then the link is selected instead,
+            // so that it can be copied by hand.
             setCopied(false)
+            setCopyFailed(true)
+            inputRef.current?.focus()
+            inputRef.current?.select()
         }
     }
 
@@ -43,6 +51,7 @@ export default function InviteLink({ bottleId }: Readonly<InviteLinkProps>) {
                     <div className="invite-row">
                         <input
                             id="inviteUrl"
+                            ref={inputRef}
                             readOnly
                             value={state.url}
                             onFocus={(event) => event.target.select()}
@@ -52,6 +61,12 @@ export default function InviteLink({ bottleId }: Readonly<InviteLinkProps>) {
                         </button>
                     </div>
                     {copied && <p className="sr-only" role="status">Copied.</p>}
+                    {copyFailed && (
+                        <p className="help" role="status">
+                            Copying did not work. The link is selected: press Ctrl+C (⌘C on a Mac), or press and
+                            hold it on a phone and choose “Copy”.
+                        </p>
+                    )}
                 </>
             )}
         </section>
