@@ -1995,3 +1995,43 @@ button.stamp:hover:not(:disabled) {
   font-size: 12px;
   color: var(--soft);
 }
+
+/* ---------- welcome: the three phases of a bottle ---------- */
+.phases {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 400px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.phases li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: start;
+  gap: 12px;
+}
+
+.phases .bottle-icon {
+  width: 26px;
+  height: auto;
+  margin-inline: auto;
+}
+
+.phases h3 {
+  font-size: 15px;
+}
+
+.phases p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--on-surface-soft);
+}
+
+.footer p + p {
+  margin-top: 4px;
+}
