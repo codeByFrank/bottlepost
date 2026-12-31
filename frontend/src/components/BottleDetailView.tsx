@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getBottle, type BottleDetail } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
+import { withRound } from '../rounds'
+import EarlierRounds from './EarlierRounds'
 import EntryEditor from './EntryEditor'
 import InviteLink from './InviteLink'
 import MemberList from './MemberList'
@@ -39,6 +41,15 @@ function BackButton({ onClick }: Readonly<{ onClick: () => void }>) {
 
 export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleDetailViewProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
+    const [thrownBack, setThrownBack] = useState(false)
+    const noticeRef = useRef<HTMLParagraphElement>(null)
+
+    // After throwing back, the page changes completely; the focus moves to the message that says so.
+    useEffect(() => {
+        if (thrownBack) {
+            noticeRef.current?.focus()
+        }
+    }, [thrownBack])
 
     // Loads the bottle; also called when a countdown runs out, because only the server decides the new state.
     const load = useCallback(() => {
@@ -81,6 +92,10 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
                 bottle={bottle}
                 backButton={<BackButton onClick={onClose} />}
                 onChange={(changed) => setState({ kind: 'loaded', bottle: changed })}
+                onThrownBack={(next) => {
+                    setState({ kind: 'loaded', bottle: next })
+                    setThrownBack(true)
+                }}
             />
         )
     }
@@ -89,8 +104,13 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
         <section className="card bottle-page" aria-labelledby="bottle-detail">
             <BackButton onClick={onClose} />
             <header className="page-head">
-                <p className="eyebrow">Open for writing</p>
+                <p className="eyebrow">{withRound(bottle.round, 'Open for writing')}</p>
                 <h2 id="bottle-detail">{bottle.title}</h2>
+                {thrownBack && (
+                    <p ref={noticeRef} tabIndex={-1} role="status" className="thrown-back">
+                        The bottle is back on the beach. Round {bottle.round} is open for writing.
+                    </p>
+                )}
                 <WritingCountdown
                     key={bottle.serverTime}
                     serverTime={bottle.serverTime}
@@ -111,6 +131,7 @@ export default function BottleDetailView({ bottleId, onClose }: Readonly<BottleD
             />
             <MemberList members={bottle.members} />
             {bottle.createdByMe && <InviteLink bottleId={bottle.id} />}
+            <EarlierRounds rounds={bottle.earlierRounds} />
         </section>
     )
 }

@@ -1826,3 +1826,118 @@ button.stamp:hover:not(:disabled) {
   line-height: 1.3;
   color: var(--soft);
 }
+
+/* ---------- rounds: throw it back, earlier rounds ---------- */
+.bottle-page-opened :is(.throw-back, .earlier) {
+  --on-surface: var(--on-sand);
+  --on-surface-soft: var(--on-sand-soft);
+}
+
+.sealed-water .earlier {
+  --on-surface: var(--on-sea);
+  --on-surface-soft: var(--on-sea-soft);
+  text-align: left;
+}
+
+.throw-back form {
+  margin-top: 4px;
+}
+
+.throw-back-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.throw-back form > [role='alert'] {
+  margin-top: 10px;
+}
+
+.thrown-back {
+  margin-top: 10px;
+  font-weight: 700;
+}
+
+.thrown-back:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.earlier {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.earlier summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 40px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+
+.earlier summary::-webkit-details-marker {
+  display: none;
+}
+
+.earlier summary::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2.2px solid currentColor;
+  border-bottom: 2.2px solid currentColor;
+  rotate: -45deg;
+  transition: rotate 0.2s;
+}
+
+.earlier[open] summary::before {
+  rotate: 45deg;
+}
+
+.earlier summary:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.earlier-count {
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.earlier .entries {
+  margin-top: 12px;
+  padding-top: 14px;
+}
+
+.entries-line {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+/* Earlier rounds are plain reading: their notes are never part of the opening moment. */
+.opening .earlier .note {
+  clip-path: none;
+  opacity: 1;
+  transition: none;
+}
+
+.sealed-water .note .you {
+  background: var(--sea);
+  color: var(--on-sea);
+}
+
+/* The accent colour is too weak on sand, so errors of the throw back form lie on a strip of paper. */
+.throw-back [role='alert'] {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--accent-on-paper);
+}

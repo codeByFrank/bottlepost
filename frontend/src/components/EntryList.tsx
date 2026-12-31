@@ -5,8 +5,17 @@ import { stampLabel, tallyText } from '../goals'
 
 type EntryListProps = {
     entries: Entry[]
-    /** Marks one of the user's own goals. Only the author can mark their goals. */
-    onMark: (position: number, reached: boolean) => Promise<void>
+    /**
+     * Marks one of the user's own goals. Only the author can mark their goals.
+     * Without it the list is read-only, as for an earlier round.
+     */
+    onMark?: (position: number, reached: boolean) => Promise<void>
+    /** The heading and its id; the id must be unique on the page. */
+    heading?: string
+    headingId?: string
+    /** A short line under the heading, e.g. the dates of an earlier round. */
+    line?: string
+    emptyText?: string
 }
 
 // Notes lie slightly crooked, like paper on sand. The tilt only depends on the position.
@@ -16,12 +25,20 @@ function stampClass(reached: boolean | undefined): string {
     return reached === true ? 'stamp is-done' : 'stamp is-not'
 }
 
-export default function EntryList({ entries, onMark }: Readonly<EntryListProps>) {
+export default function EntryList({
+    entries,
+    onMark,
+    heading = 'What you wrote',
+    headingId = 'entries',
+    line,
+    emptyText = 'Nobody wrote anything into this bottle.',
+}: Readonly<EntryListProps>) {
     return (
-        <section className="entries" aria-labelledby="entries">
-            <h3 id="entries">What you wrote</h3>
+        <section className="entries" aria-labelledby={headingId}>
+            <h3 id={headingId}>{heading}</h3>
+            {line && <p className="entries-line">{line}</p>}
             {entries.length === 0 ? (
-                <p>Nobody wrote anything into this bottle.</p>
+                <p>{emptyText}</p>
             ) : (
                 <ol className="notes">
                     {entries.map((entry, index) => (
@@ -46,7 +63,7 @@ export default function EntryList({ entries, onMark }: Readonly<EntryListProps>)
 
 type GoalsProps = {
     entry: Entry
-    onMark: (position: number, reached: boolean) => Promise<void>
+    onMark?: (position: number, reached: boolean) => Promise<void>
 }
 
 function Goals({ entry, onMark }: Readonly<GoalsProps>) {
@@ -54,6 +71,7 @@ function Goals({ entry, onMark }: Readonly<GoalsProps>) {
     const [lastMarked, setLastMarked] = useState<number | null>(null)
     const [error, setError] = useState<string | null>(null)
     const goals = entry.goals ?? []
+    const canMark = entry.mine && onMark !== undefined
 
     if (goals.length === 0) {
         return (
@@ -66,7 +84,7 @@ function Goals({ entry, onMark }: Readonly<GoalsProps>) {
     async function toggle(goal: Goal) {
         // The button stays focusable while saving (aria-disabled, not disabled), so a keyboard
         // user keeps their place; a second press in the meantime is ignored.
-        if (pending !== null) {
+        if (pending !== null || onMark === undefined) {
             return
         }
         setPending(goal.position)
@@ -88,7 +106,7 @@ function Goals({ entry, onMark }: Readonly<GoalsProps>) {
                 {goals.map((goal) => (
                     <li key={goal.position}>
                         <span>{goal.text}</span>
-                        {entry.mine ? (
+                        {canMark ? (
                             <button
                                 type="button"
                                 className={stampClass(goal.reached)}
@@ -106,7 +124,7 @@ function Goals({ entry, onMark }: Readonly<GoalsProps>) {
                     </li>
                 ))}
             </ul>
-            <p className="tally" role={entry.mine ? 'status' : undefined}>
+            <p className="tally" role={canMark ? 'status' : undefined}>
                 <span>{tallyText(goals)}</span>
                 <span className="pips" aria-hidden="true">
                     {goals.map((goal) => (
@@ -115,7 +133,7 @@ function Goals({ entry, onMark }: Readonly<GoalsProps>) {
                 </span>
             </p>
             {error && <p role="alert">{error}</p>}
-            {entry.mine && <p className="hint">Tap a stamp to change it. Only you can mark your own goals.</p>}
+            {canMark && <p className="hint">Tap a stamp to change it. Only you can mark your own goals.</p>}
         </div>
     )
 }
