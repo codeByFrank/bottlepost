@@ -58,7 +58,7 @@ class InvitationServiceTest {
     @Test
     void getInvite_ofOwnBottle_returnsTheCode() {
         Round round = roundEndingWritingAt(NOW.plusSeconds(60));
-        when(roundRepository.findFirstRoundOfOwnBottle(bottle.getId(), "1001")).thenReturn(Optional.of(round));
+        when(roundRepository.findCurrentRoundOfOwnBottle(bottle.getId(), "1001")).thenReturn(Optional.of(round));
 
         InviteResponse response = service.getInvite("1001", bottle.getId());
 
@@ -68,7 +68,7 @@ class InvitationServiceTest {
     @Test
     void getInvite_ofABottleIDidNotCreate_isNotFound() {
         UUID bottleId = bottle.getId();
-        when(roundRepository.findFirstRoundOfOwnBottle(bottleId, "2002")).thenReturn(Optional.empty());
+        when(roundRepository.findCurrentRoundOfOwnBottle(bottleId, "2002")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getInvite("2002", bottleId))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -132,7 +132,7 @@ class InvitationServiceTest {
 
     private Round roundEndingWritingAt(Instant writingEndsAt) {
         Round round = new Round(bottle, 1, writingEndsAt, writingEndsAt.plusSeconds(86400));
-        when(roundRepository.findByBottleAndNumber(bottle, 1)).thenReturn(Optional.of(round));
+        when(roundRepository.findFirstByBottleOrderByNumberDesc(bottle)).thenReturn(Optional.of(round));
         return round;
     }
 }

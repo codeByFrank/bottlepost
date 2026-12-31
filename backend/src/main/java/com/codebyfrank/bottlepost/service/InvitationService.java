@@ -34,7 +34,7 @@ public class InvitationService {
 
     @Transactional(readOnly = true)
     public InviteResponse getInvite(String githubId, UUID bottleId) {
-        Round round = roundRepository.findFirstRoundOfOwnBottle(bottleId, githubId)
+        Round round = roundRepository.findCurrentRoundOfOwnBottle(bottleId, githubId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bottle not found."));
         Invitation invitation = invitationRepository.findByBottle(round.getBottle()).orElseThrow();
         return new InviteResponse(invitation.getCode());
@@ -45,7 +45,7 @@ public class InvitationService {
         Invitation invitation = invitationRepository.findWithBottleByCode(code)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invitation not found."));
         Bottle bottle = invitation.getBottle();
-        Round round = roundRepository.findByBottleAndNumber(bottle, 1).orElseThrow();
+        Round round = roundRepository.findFirstByBottleOrderByNumberDesc(bottle).orElseThrow();
         Instant now = Instant.now(clock);
 
         if (!bottleMemberRepository.existsByBottleAndUser_GithubId(bottle, githubId)) {

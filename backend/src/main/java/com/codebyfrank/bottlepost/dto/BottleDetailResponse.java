@@ -11,9 +11,13 @@ import java.util.UUID;
  * {@code serverTime} is the server's current time (from its clock, which can be moved in demo mode),
  * so the client counts down against the same time the server uses for the state.
  * {@code text} and {@code goals} are the user's own entry; like the text, the goals are missing while sealed.
+ * The dates, the state and the entries belong to the current round ({@code round}); {@code earlierRounds} are the
+ * opened rounds before it that the user was a member of.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record BottleDetailResponse(UUID id, String title, Instant writingEndsAt, Instant opensAt, BottleState state,
+public record BottleDetailResponse(UUID id, String title, int round, Instant writingEndsAt, Instant opensAt,
+                                   BottleState state,
                                    Instant serverTime, boolean createdByMe, List<MemberResponse> members,
-                                   String text, List<GoalResponse> goals, List<EntryResponse> entries) {
+                                   String text, List<GoalResponse> goals, List<EntryResponse> entries,
+                                   List<RoundResponse> earlierRounds) {
 }
