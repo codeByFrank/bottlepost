@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.codebyfrank.bottlepost.model.Bottle;
 import com.codebyfrank.bottlepost.model.BottleMember;
 import com.codebyfrank.bottlepost.model.Invitation;
+import com.codebyfrank.bottlepost.model.MemoryLink;
 import com.codebyfrank.bottlepost.model.Entry;
 import com.codebyfrank.bottlepost.model.Round;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -712,6 +713,188 @@ class BottleControllerTest {
                                 {"writingPeriod": "ONE_WEEK", "opensAt": "2099-01-01T00:00:00Z"}
                                 """))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void create_withAMemoryLink_showsItToTheAuthorWhileWriting_butNotInTheList() throws Exception {
+        String body = mockMvc.perform(post("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "Demo", "text": "Text", "writingPeriod": "ONE_WEEK", "opensAt": "2030-01-01T00:00:00Z",
+                                 "link": {"url": "https://youtu.be/abc123?t=42", "label": "Our first demo",
+                                          "note": "At 0:42 the deploy works."}}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.id");
+        assertThat(body).doesNotContain("youtu.be");
+
+        mockMvc.perform(get("/api/bottles/{id}", id).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.link.url").value("https://youtu.be/abc123?t=42"))
+                .andExpect(jsonPath("$.link.label").value("Our first demo"))
+                .andExpect(jsonPath("$.link.note").value("At 0:42 the deploy works."));
+
+        String list = mockMvc.perform(get("/api/bottles").with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(list).doesNotContain("youtu.be").doesNotContain("Our first demo");
+    }
+
+    @Test
+    void updateEntry_changesKeepsAndRemovesTheMemoryLink() throws Exception {
+        Bottle bottle = saveBottle(mira, "Still writing", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+
+        mockMvc.perform(updateEntryRequest(bottle, """
+                        {"text": "Words", "link": {"url": "https://example.com/blog/first-post"}}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.link.url").value("https://example.com/blog/first-post"))
+                .andExpect(jsonPath("$.link.label").doesNotExist())
+                .andExpect(jsonPath("$.link.note").doesNotExist());
+
+        // Without "link" the link stays as it is.
+        mockMvc.perform(updateEntryRequest(bottle, """
+                        {"text": "Other words"}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("Other words"))
+                .andExpect(jsonPath("$.link.url").value("https://example.com/blog/first-post"));
+
+        mockMvc.perform(updateEntryRequest(bottle, """
+                        {"text": "Other words", "link": {"url": "https://example.com/other", "label": "Our blog"}}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.link.url").value("https://example.com/other"))
+                .andExpect(jsonPath("$.link.label").value("Our blog"));
+
+        // A link with an empty url removes it.
+        mockMvc.perform(updateEntryRequest(bottle, """
+                        {"text": "Other words", "link": {"url": ""}}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.link").doesNotExist());
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(jsonPath("$.text").value("Other words"))
+                .andExpect(jsonPath("$.link").doesNotExist());
+    }
+
+    @Test
+    void updateEntry_withALinkThatIsNotAllowed_returns400AndChangesNothing() throws Exception {
+        Bottle bottle = saveBottle(mira, "Still writing", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+        Map<String, String> messageByLink = Map.of(
+                "{\"url\": \"http://example.com/video\"}", "The link must start with https://.",
+                "{\"url\": \"https://user:secret@example.com/video\"}",
+                "The link must not contain a user name or a password.",
+                "{\"url\": \"https://\"}", "This is not a valid link.",
+                "{\"url\": \"\", \"note\": \"A note without a link\"}",
+                "Please add a link, or remove the label and the note.",
+                "{\"url\": \"https://example.com/" + "a".repeat(2048) + "\"}",
+                "The link can have at most 2,048 characters.");
+
+        for (Map.Entry<String, String> linkAndMessage : messageByLink.entrySet()) {
+            mockMvc.perform(updateEntryRequest(bottle,
+                            "{\"text\": \"New words\", \"link\": " + linkAndMessage.getKey() + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors['link.url']").value(linkAndMessage.getValue()));
+        }
+        mockMvc.perform(updateEntryRequest(bottle, "{\"text\": \"New words\", \"link\": {\"url\": "
+                        + "\"https://example.com\", \"label\": \"" + "a".repeat(81) + "\", \"note\": \""
+                        + "a".repeat(241) + "\"}}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors['link.label']").value("The label can have at most 80 characters."))
+                .andExpect(jsonPath("$.errors['link.note']").value("The note can have at most 240 characters."));
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(jsonPath("$.text").value("Secret text of Still writing"))
+                .andExpect(jsonPath("$.link").doesNotExist());
+    }
+
+    @Test
+    void memoryLink_whileWriting_isOnlyShownToItsAuthor() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Still writing", "2030-01-01T00:00:00Z", "2031-01-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2026-12-02T10:00:00Z")));
+        addLink();
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(jsonPath("$.link.url").value("https://example.com/secret-video"));
+        String leaView = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.link").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(leaView).doesNotContain("secret-video").doesNotContain("Secret label").doesNotContain("Secret note");
+    }
+
+    @Test
+    void memoryLink_whileSealed_isShownToNobody_notEvenItsAuthor() throws Exception {
+        Bottle bottle = saveBottle(mira, "Sealed", "2031-01-01T00:00:00Z");
+        addLink();
+
+        String view = mockMvc.perform(get("/api/bottles/{id}", bottle.getId())
+                        .with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("SEALED"))
+                .andExpect(jsonPath("$.link").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(view).doesNotContain("secret-video").doesNotContain("Secret label").doesNotContain("Secret note");
+
+        mockMvc.perform(updateEntryRequest(bottle, """
+                        {"text": "Too late", "link": {"url": "https://example.com/too-late"}}
+                        """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void memoryLink_afterTheOpening_isShownToEveryMember_alsoInAnEarlierRound() throws Exception {
+        AppUser lea = appUserRepository.save(new AppUser("2002", "Lea Example", Instant.parse("2026-12-01T10:00:00Z")));
+        appUserRepository.save(new AppUser("3003", "Tom Example", Instant.parse("2026-12-01T10:00:00Z")));
+        Bottle bottle = saveBottle(mira, "Opened", "2025-06-01T00:00:00Z");
+        bottleMemberRepository.save(new BottleMember(bottle, lea, Instant.parse("2024-02-01T10:00:00Z")));
+        addLink();
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[0].link.url").value("https://example.com/secret-video"))
+                .andExpect(jsonPath("$.entries[0].link.label").value("Secret label"))
+                .andExpect(jsonPath("$.entries[0].link.note").value("Secret note"));
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(user("3003"))))
+                .andExpect(status().isNotFound());
+
+        throwBack(bottle);
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(user("2002"))))
+                .andExpect(jsonPath("$.round").value(2))
+                .andExpect(jsonPath("$.link").doesNotExist())
+                .andExpect(jsonPath("$.earlierRounds[0].entries[0].link.url")
+                        .value("https://example.com/secret-video"));
+    }
+
+    @Test
+    void entryWithoutAMemoryLink_hasNoLinkFieldAfterTheOpening() throws Exception {
+        Bottle bottle = saveBottle(mira, "Opened", "2025-06-01T00:00:00Z");
+
+        mockMvc.perform(get("/api/bottles/{id}", bottle.getId()).with(oauth2Login().oauth2User(gitHubUser())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[0].text").value("Secret text of Opened"))
+                .andExpect(jsonPath("$.entries[0].link").doesNotExist());
+    }
+
+    private static org.springframework.test.web.servlet.RequestBuilder updateEntryRequest(Bottle bottle, String body) {
+        return put("/api/bottles/{id}/entry", bottle.getId())
+                .with(oauth2Login().oauth2User(gitHubUser())).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
+    }
+
+    /** Adds a memory link to the only entry in the database. */
+    private void addLink() {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            Entry entry = entryRepository.findAll().getFirst();
+            entry.changeMemoryLink(
+                    new MemoryLink("https://example.com/secret-video", "Secret label", "Secret note"));
+        });
     }
 
     private void throwBack(Bottle bottle) throws Exception {

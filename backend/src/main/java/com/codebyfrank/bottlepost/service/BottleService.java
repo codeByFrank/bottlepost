@@ -6,6 +6,8 @@ import com.codebyfrank.bottlepost.dto.CreateBottleRequest;
 import com.codebyfrank.bottlepost.dto.EntryResponse;
 import com.codebyfrank.bottlepost.dto.GoalResponse;
 import com.codebyfrank.bottlepost.dto.MemberResponse;
+import com.codebyfrank.bottlepost.dto.MemoryLinkRequest;
+import com.codebyfrank.bottlepost.dto.MemoryLinkResponse;
 import com.codebyfrank.bottlepost.dto.RoundResponse;
 import com.codebyfrank.bottlepost.exception.InvalidFieldException;
 import com.codebyfrank.bottlepost.model.AppUser;
@@ -58,6 +60,9 @@ public class BottleService {
         Round round = roundRepository.save(new Round(bottle, 1, writingEndsAt, request.opensAt()));
         Entry entry = new Entry(round, creator, request.text(), now);
         entry.replaceGoals(stripped(request.goals()));
+        if (request.link() != null) {
+            entry.changeMemoryLink(MemoryLinkReader.read(request.link()).orElse(null));
+        }
         entryRepository.save(entry);
         bottleMemberRepository.save(new BottleMember(bottle, creator, now));
         invitationRepository.save(new Invitation(bottle, now));
@@ -86,7 +91,8 @@ public class BottleService {
     }
 
     @Transactional
-    public BottleDetailResponse updateEntry(String githubId, UUID bottleId, String text, List<String> goals) {
+    public BottleDetailResponse updateEntry(String githubId, UUID bottleId, String text, List<String> goals,
+                                            MemoryLinkRequest link) {
         Round round = findMemberCurrentRound(bottleId, githubId);
         Instant now = Instant.now(clock);
         BottleState state = round.stateAt(now);
@@ -99,6 +105,9 @@ public class BottleService {
         entry.changeText(text, now);
         if (goals != null) {
             entry.replaceGoals(stripped(goals));
+        }
+        if (link != null) {
+            entry.changeMemoryLink(MemoryLinkReader.read(link).orElse(null));
         }
         entryRepository.save(entry);
         return toDetail(round, state, now, githubId, entry);
@@ -168,6 +177,10 @@ public class BottleService {
         return entry.getGoals().stream().map(GoalResponse::of).toList();
     }
 
+    private static MemoryLinkResponse linkOf(Entry entry) {
+        return entry.getMemoryLink().map(MemoryLinkResponse::of).orElse(null);
+    }
+
     private AppUser findUser(String githubId) {
         return appUserRepository.findByGithubId(githubId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
@@ -199,6 +212,7 @@ public class BottleService {
                 round.getWritingEndsAt(), round.getOpensAt(), state, now, createdByMe, members,
                 ownEntry == null ? null : ownEntry.getText(),
                 ownEntry == null ? null : goalsOf(ownEntry),
+                ownEntry == null ? null : linkOf(ownEntry),
                 entries,
                 earlierRounds(round, now, githubId, memberships));
     }
@@ -206,7 +220,8 @@ public class BottleService {
     private List<EntryResponse> entriesOf(Round round, String githubId) {
         return entryRepository.findWithAuthorByRound(round).stream()
                 .map(entry -> new EntryResponse(entry.getAuthor().getDisplayName(),
-                        entry.getAuthor().getGithubId().equals(githubId), entry.getText(), goalsOf(entry)))
+                        entry.getAuthor().getGithubId().equals(githubId), entry.getText(), goalsOf(entry),
+                        linkOf(entry)))
                 .toList();
     }
 
