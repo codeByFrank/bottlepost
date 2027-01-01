@@ -172,6 +172,7 @@ flowchart LR
 | D8 | Tests run against a real PostgreSQL with Testcontainers | The tests use the same database as production, so a difference between H2 and PostgreSQL cannot hide a bug. |
 | D9 | The sea view places bottles in rows by their order, not at an exact distance from the shore | Sealed bottles are sorted by opening date and fill a grid row by row, the later ones farther out. Every bottle has its own cell, so 20 bottles stay readable at 360 px and never cover each other; the exact dates are written under each bottle. |
 | D10 | The address of a bottle is a query parameter, handled with the browser's History API instead of a router library | There is only one page with an address. The server needs no extra route for reloading it, and the app needs no further dependency. |
+| D11 | The PDF of an opened bottle comes from the browser's print dialog and a print stylesheet, not from the server | No PDF library to add and keep up to date; paper and PDF look the same; the entries are not sent anywhere a second time. |
 
 ## Open decisions
 

@@ -25,6 +25,8 @@ export default function MemoryLinkCard({ link }: Readonly<MemoryLinkCardProps>) 
                         </a>
                         <span className="link-host">{target.host}</span>
                     </p>
+                    {/* Only on paper and in the PDF, where nobody can press the button. */}
+                    <a className="link-address" href={target.href}>{target.href}</a>
                     <p className="hint">This link may no longer work one day.{link.note && ' The note stays.'}</p>
                 </>
             ) : (

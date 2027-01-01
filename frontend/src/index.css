@@ -2201,3 +2201,139 @@ button.stamp:hover:not(:disabled) {
 .add-to-calendar p:not(:empty) {
   margin-top: 6px;
 }
+
+/* ---------- keepsake: an opened bottle on paper or as a PDF ---------- */
+.keepsake {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.keepsake button {
+  margin-top: 10px;
+}
+
+.link-address {
+  display: none;
+}
+
+@page {
+  margin: 16mm;
+}
+
+/* Paper is white and nobody can press anything on it. Browsers leave out backgrounds when they print,
+   so every text has to be dark, in dark mode too. */
+@media print {
+  :root {
+    color-scheme: light;
+    --on-sea: #0a2630;
+    --on-sea-soft: #3c5963;
+    --on-sand: #0a2630;
+    --on-sand-soft: #3c5963;
+    --on-sky: #0a2630;
+    --on-sky-soft: #3c5963;
+    --on-page: #0a2630;
+    --on-page-soft: #3c5963;
+    --on-surface: #0a2630;
+    --on-surface-soft: #3c5963;
+    --ink: #0a2630;
+    --ink-soft: #3c5963;
+    --accent-on-paper: #b4431f;
+    --paper-line: #b8bfc2;
+    --hairline: #b8bfc2;
+  }
+
+  *,
+  *::before,
+  *::after {
+    background: none !important;
+    box-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* The stamps of the own goals are buttons, but they belong to the entry. */
+  button:not(.stamp),
+  .who,
+  .tagline,
+  .demo-banner,
+  .footer,
+  .open-stage,
+  .open-skip,
+  .keepsake,
+  .throw-back,
+  .earlier:not([open]),
+  .earlier summary::before,
+  .link-go,
+  .note .hint,
+  .pips {
+    display: none;
+  }
+
+  /* Plain blocks, because not every browser moves the children of a flex box to the next page. */
+  .app,
+  .content,
+  .notes {
+    display: block;
+    min-height: 0;
+  }
+
+  .topbar-inner,
+  .content {
+    max-width: none;
+    padding: 0;
+  }
+
+  .card {
+    padding: 0;
+    border-radius: 0;
+  }
+
+  .page-head {
+    margin-top: 14px;
+  }
+
+  h2,
+  h3,
+  h4,
+  h5,
+  .entries-line {
+    break-after: avoid;
+  }
+
+  .note,
+  .link-card,
+  .goal-rows li,
+  .member {
+    break-inside: avoid;
+  }
+
+  .note {
+    margin-bottom: 14px;
+    border: 1px solid var(--paper-line);
+    rotate: none;
+  }
+
+  /* Also if someone prints while the notes are still rolled up. */
+  .opening .note {
+    clip-path: none !important;
+    opacity: 1 !important;
+  }
+
+  .note-text {
+    orphans: 3;
+    widows: 3;
+  }
+
+  .you {
+    border: 1px solid currentColor;
+  }
+
+  .link-address {
+    display: block;
+    margin-top: 6px;
+    font-size: 13px;
+    color: inherit;
+    overflow-wrap: anywhere;
+  }
+}

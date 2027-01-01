@@ -7,6 +7,7 @@ import { timeSpan } from '../timeSpan'
 import Bottle from './Bottle'
 import EarlierRounds from './EarlierRounds'
 import EntryList from './EntryList'
+import Keepsake from './Keepsake'
 import MemberList from './MemberList'
 import ThrowBackForm from './ThrowBackForm'
 
@@ -68,7 +69,9 @@ export default function OpenedBottle({ bottle, backButton, onChange, onThrownBac
             <header className="page-head page-head-centered">
                 <p className="eyebrow">{withRound(bottle.round, `Opened on ${formatDate(bottle.opensAt)}`)}</p>
                 <h2 id="bottle-detail">{bottle.title}</h2>
-                <p className="page-line">Sealed for {timeSpan(bottle.writingEndsAt, bottle.opensAt)}</p>
+                <p className="page-line">
+                    Sealed for {timeSpan(bottle.writingEndsAt, bottle.opensAt)}, since {formatDate(bottle.writingEndsAt)}
+                </p>
             </header>
 
             <div className="open-stage" aria-hidden="true">
@@ -110,6 +113,7 @@ export default function OpenedBottle({ bottle, backButton, onChange, onThrownBac
             {/* Shown once the opening moment is over, so nothing distracts from the entries. */}
             {phase === 'read' && (
                 <>
+                    <Keepsake hasEarlierRounds={bottle.earlierRounds.length > 0} />
                     <EarlierRounds rounds={bottle.earlierRounds} />
                     {bottle.createdByMe && (
                         <ThrowBackForm bottleId={bottle.id} round={bottle.round} onThrownBack={onThrownBack} />

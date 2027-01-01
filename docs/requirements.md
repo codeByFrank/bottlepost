@@ -34,7 +34,7 @@ Bottlepost is a time capsule for messages: write now, read on the opening date.
 - S10: Throw back: after a bottle has been opened, the creator can throw it back into the sea for a new round with a new writing period and a new opening date. Every member writes a new entry; the entries of earlier rounds stay readable.
 - S11: Encryption: the texts are stored encrypted in the database.
 - S12: Opening early: while a bottle is sealed, it is opened early only if all members agree.
-- S13: Export as PDF: once a bottle is opened, members can download it as a PDF.
+- S13: Keepsake: once a bottle is opened, members can print it or save it as a PDF with the browser's print dialog.
 - S14: Emergency opening: if a member can no longer be reached, the members can ask the admin to open the bottle.
 
 ## Ideas (not decided)
