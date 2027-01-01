@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { createBottle, type Bottle, type WritingPeriod } from '../api/bottles'
-import { getErrorMessage, getFieldErrors } from '../api/client'
-import { goalsError } from '../goals'
+import { getErrorMessage, getFieldErrors, isLoginNeeded } from '../api/client'
+import { addGoal, goalsError } from '../goals'
 import type { MemoryLinkDraft } from '../memoryLink'
 import { sealingDay, startOfDayInBrowserTimeZone } from '../rounds'
+import { isEmptyEntry } from '../unsaved'
 import BackButton from './BackButton'
 import GoalsEditor from './GoalsEditor'
+import LoginAgain from './LoginAgain'
 import MemoryLinkEditor from './MemoryLinkEditor'
 import PeriodFields from './PeriodFields'
 import WritingPrompt from './WritingPrompt'
@@ -14,18 +16,22 @@ type NewBottleFormProps = {
     onCreated: (bottle: Bottle) => void
     /** Leaves the form without creating a bottle. */
     onClose: () => void
+    /** True as soon as the user has filled in something that would be lost. */
+    onUnsavedChange: (unsaved: boolean) => void
 }
 
-export default function NewBottleForm({ onCreated, onClose }: Readonly<NewBottleFormProps>) {
+export default function NewBottleForm({ onCreated, onClose, onUnsavedChange }: Readonly<NewBottleFormProps>) {
     const [title, setTitle] = useState('')
     const [text, setText] = useState('')
     const [goals, setGoals] = useState<string[]>([])
+    const [newGoal, setNewGoal] = useState('')
     const [link, setLink] = useState<MemoryLinkDraft | null>(null)
     const [writingPeriod, setWritingPeriod] = useState<WritingPeriod>('ONE_WEEK')
     const [openingDate, setOpeningDate] = useState('')
     const [saving, setSaving] = useState(false)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [error, setError] = useState<string | null>(null)
+    const [loginNeeded, setLoginNeeded] = useState(false)
     const titleRef = useRef<HTMLInputElement>(null)
 
     // The form replaces the list, so the keyboard focus moves into it.
@@ -33,25 +39,38 @@ export default function NewBottleForm({ onCreated, onClose }: Readonly<NewBottle
         titleRef.current?.focus()
     }, [])
 
+    const started = title.trim() !== '' || openingDate !== '' || !isEmptyEntry({ text, goals, newGoal, link })
+
+    useEffect(() => {
+        onUnsavedChange(started)
+        return () => onUnsavedChange(false)
+    }, [started, onUnsavedChange])
+
     async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         setSaving(true)
         setFieldErrors({})
         setError(null)
+        setLoginNeeded(false)
+        const allGoals = addGoal(goals, newGoal)
+        setGoals(allGoals)
+        setNewGoal('')
         try {
             const bottle = await createBottle({
                 title,
                 text,
                 writingPeriod,
                 opensAt: openingDate ? startOfDayInBrowserTimeZone(openingDate) : '',
-                goals,
+                goals: allGoals,
                 link: link ?? undefined,
             })
             onCreated(bottle)
         } catch (caught) {
             const errors = getFieldErrors(caught)
             setFieldErrors(errors)
-            if (Object.keys(errors).length === 0) {
+            if (isLoginNeeded(caught)) {
+                setLoginNeeded(true)
+            } else if (Object.keys(errors).length === 0) {
                 setError(getErrorMessage(caught))
             }
             setSaving(false)
@@ -104,7 +123,13 @@ export default function NewBottleForm({ onCreated, onClose }: Readonly<NewBottle
                     onChange={(event) => setText(event.target.value)}
                 />
                 {fieldErrors.text && <p role="alert">{fieldErrors.text}</p>}
-                <GoalsEditor goals={goals} onChange={setGoals} error={goalsError(fieldErrors)} />
+                <GoalsEditor
+                    goals={goals}
+                    onChange={setGoals}
+                    newGoal={newGoal}
+                    onNewGoalChange={setNewGoal}
+                    error={goalsError(fieldErrors)}
+                />
                 <MemoryLinkEditor link={link} onChange={setLink} fieldErrors={fieldErrors} />
             </div>
 
@@ -112,6 +137,7 @@ export default function NewBottleForm({ onCreated, onClose }: Readonly<NewBottle
                 {saving ? 'Putting it in …' : 'Put my note in the bottle'}
             </button>
 
+            {loginNeeded && <LoginAgain />}
             {error && <p role="alert">{error}</p>}
         </form>
     )

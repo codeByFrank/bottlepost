@@ -6,6 +6,7 @@ import NewBottleForm from './components/NewBottleForm'
 import BottleList from './components/BottleList'
 import BottleDetailView from './components/BottleDetailView'
 import DemoBanner from './components/DemoBanner'
+import LeaveDialog from './components/LeaveDialog'
 import Bottle, { type BottleLook } from './components/Bottle'
 import { joinBottle } from './api/bottles'
 import { hasPendingInvite, rememberInviteFromUrl, takePendingInvite } from './invite'
@@ -38,6 +39,20 @@ export default function App() {
     // The bottle the user has just created; its page then starts with the invite link.
     const [createdBottleId, setCreatedBottleId] = useState<string | null>(null)
 
+    // True while the open form has something that would be lost by leaving it.
+    const [unsaved, setUnsaved] = useState(false)
+    // What the user wanted to do when the app asked whether to leave; null if it is not asking.
+    const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null)
+
+    /** Leaves the open form: at once, or after asking if something is not saved. */
+    function leave(action: () => void) {
+        if (unsaved) {
+            setPendingLeave(() => action)
+        } else {
+            action()
+        }
+    }
+
     function closeNewBottle() {
         setWritingNew(false)
         setFocusNew(true)
@@ -52,6 +67,12 @@ export default function App() {
     // The browser's back and forward buttons change the address first; the page follows.
     useEffect(() => {
         function followAddress() {
+            if (unsaved) {
+                // The browser has already changed the address. Put it back, and go there only if the user agrees.
+                window.history.pushState(null, '', addressOf(selectedBottleId))
+                setPendingLeave(() => () => window.history.back())
+                return
+            }
             setSelectedBottleId(bottleIdFromSearch(window.location.search))
             setWritingNew(false)
             setFocusNew(false)
@@ -59,7 +80,19 @@ export default function App() {
         }
         window.addEventListener('popstate', followAddress)
         return () => window.removeEventListener('popstate', followAddress)
-    }, [])
+    }, [unsaved, selectedBottleId])
+
+    // Closing or reloading the tab: here only the browser itself can ask.
+    useEffect(() => {
+        if (!unsaved) {
+            return
+        }
+        function askBeforeClosing(event: BeforeUnloadEvent) {
+            event.preventDefault()
+        }
+        window.addEventListener('beforeunload', askBeforeClosing)
+        return () => window.removeEventListener('beforeunload', askBeforeClosing)
+    }, [unsaved])
 
     useEffect(() => {
         rememberInviteFromUrl()
@@ -108,7 +141,7 @@ export default function App() {
                     {state.kind === 'loggedIn' && (
                         <p className="who">
                             <span>Logged in as {state.me.displayName}</span>
-                            <button type="button" onClick={() => void handleLogout()}>Log out</button>
+                            <button type="button" onClick={() => leave(() => void handleLogout())}>Log out</button>
                         </p>
                     )}
                 </div>
@@ -146,7 +179,8 @@ export default function App() {
                         )}
                         {selectedBottleId === null && writingNew && (
                             <NewBottleForm
-                                onClose={closeNewBottle}
+                                onClose={() => leave(closeNewBottle)}
+                                onUnsavedChange={setUnsaved}
                                 onCreated={(bottle) => {
                                     setRefreshKey((key) => key + 1)
                                     setWritingNew(false)
@@ -169,20 +203,32 @@ export default function App() {
                         )}
                         {selectedBottleId !== null && (
                             <BottleDetailView
-                                key={`${selectedBottleId}-${refreshKey}`}
+                                key={selectedBottleId}
                                 bottleId={selectedBottleId}
+                                refreshKey={refreshKey}
+                                onUnsavedChange={setUnsaved}
                                 justCreated={selectedBottleId === createdBottleId}
-                                onClose={() => {
+                                onClose={() => leave(() => {
                                     setFocusNew(false)
                                     setCreatedBottleId(null)
                                     goTo(null)
-                                }}
+                                })}
                             />
                         )}
                     </>
                 )}
                 {state.kind === 'error' && <p className="card" role="alert">{state.message}</p>}
             </main>
+            {pendingLeave && (
+                <LeaveDialog
+                    onStay={() => setPendingLeave(null)}
+                    onLeave={() => {
+                        setPendingLeave(null)
+                        setUnsaved(false)
+                        pendingLeave()
+                    }}
+                />
+            )}
             <footer className="footer">
                 <p>Bottlepost is not a replacement for a will.</p>
                 <p>Developed by Frank David Lee.</p>

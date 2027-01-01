@@ -3,6 +3,7 @@ import { getBottle, isBottleId, type BottleDetail } from '../api/bottles'
 import { getErrorMessage, isNotFound } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
 import { withRound } from '../rounds'
+import type { UnsavedEntry } from '../unsaved'
 import BackButton from './BackButton'
 import EarlierRounds from './EarlierRounds'
 import EntryEditor from './EntryEditor'
@@ -10,6 +11,7 @@ import InviteLink from './InviteLink'
 import MemberList from './MemberList'
 import OpenedBottle from './OpenedBottle'
 import SealedBottle from './SealedBottle'
+import TooLate from './TooLate'
 import WritingCountdown from './WritingCountdown'
 
 type BottleDetailViewProps = {
@@ -17,6 +19,10 @@ type BottleDetailViewProps = {
     onClose: () => void
     /** True right after the user created this bottle: the page then starts with the invite link. */
     justCreated?: boolean
+    /** Changes when the demo clock was moved; the bottle is then loaded again. */
+    refreshKey: number
+    /** True while the entry has changes that are not saved. */
+    onUnsavedChange: (unsaved: boolean) => void
 }
 
 type State =
@@ -28,10 +34,24 @@ type State =
 // so the page cannot tell them apart either.
 const NOT_FOUND = 'There is no bottle here, or you are not a member of it. To join a bottle, you need its invite link.'
 
-export default function BottleDetailView({ bottleId, onClose, justCreated = false }: Readonly<BottleDetailViewProps>) {
+export default function BottleDetailView({
+    bottleId,
+    onClose,
+    justCreated = false,
+    refreshKey,
+    onUnsavedChange,
+}: Readonly<BottleDetailViewProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
     const [thrownBack, setThrownBack] = useState(false)
     const noticeRef = useRef<HTMLParagraphElement>(null)
+    const [unsavedEntry, setUnsavedEntry] = useState<UnsavedEntry | null>(null)
+    // The same as above, for the answer of a request that started earlier.
+    const hasUnsaved = useRef(false)
+
+    const keepUnsaved = useCallback((unsaved: UnsavedEntry | null) => {
+        hasUnsaved.current = unsaved !== null
+        setUnsavedEntry(unsaved)
+    }, [])
 
     const loaded = state.kind === 'loaded'
 
@@ -47,12 +67,23 @@ export default function BottleDetailView({ bottleId, onClose, justCreated = fals
         void getBottle(bottleId)
             .then((bottle) => setState({ kind: 'loaded', bottle }))
             .catch((error: unknown) => {
+                if (hasUnsaved.current) {
+                    // An error page would throw the text away. The form stays, and saving explains the problem.
+                    return
+                }
                 const notFound = !isBottleId(bottleId) || isNotFound(error)
                 setState({ kind: 'error', message: notFound ? NOT_FOUND : getErrorMessage(error) })
             })
     }, [bottleId])
 
-    useEffect(load, [load])
+    useEffect(load, [load, refreshKey])
+
+    const unsaved = unsavedEntry !== null && state.kind === 'loaded' && state.bottle.state === 'WRITING'
+
+    useEffect(() => {
+        onUnsavedChange(unsaved)
+        return () => onUnsavedChange(false)
+    }, [unsaved, onUnsavedChange])
 
     if (state.kind !== 'loaded') {
         return (
@@ -65,6 +96,16 @@ export default function BottleDetailView({ bottleId, onClose, justCreated = fals
     }
 
     const bottle = state.bottle
+
+    if (bottle.state !== 'WRITING' && unsavedEntry) {
+        return (
+            <TooLate
+                unsaved={unsavedEntry}
+                hasWritten={bottle.members.some((member) => member.me && member.hasWritten)}
+                onContinue={() => keepUnsaved(null)}
+            />
+        )
+    }
 
     if (bottle.state === 'SEALED') {
         return (
@@ -133,6 +174,8 @@ export default function BottleDetailView({ bottleId, onClose, justCreated = fals
                 initialLink={bottle.link}
                 sealsAt={bottle.writingEndsAt}
                 onSaved={(saved) => setState({ kind: 'loaded', bottle: saved })}
+                onUnsavedChange={keepUnsaved}
+                onTooLate={load}
             />
             <MemberList members={bottle.members} />
             {bottle.createdByMe && !inviteFirst && <InviteLink bottleId={bottle.id} />}
