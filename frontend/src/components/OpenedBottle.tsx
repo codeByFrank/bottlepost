@@ -3,6 +3,7 @@ import { markGoal, type BottleDetail } from '../api/bottles'
 import { formatDate } from '../format'
 import { firstPhase, MAX_FLYING_NOTES, openingSchedule, type OpeningPhase } from '../opening'
 import { withRound } from '../rounds'
+import { timeSpan } from '../timeSpan'
 import Bottle from './Bottle'
 import EarlierRounds from './EarlierRounds'
 import EntryList from './EntryList'
@@ -67,6 +68,7 @@ export default function OpenedBottle({ bottle, backButton, onChange, onThrownBac
             <header className="page-head page-head-centered">
                 <p className="eyebrow">{withRound(bottle.round, `Opened on ${formatDate(bottle.opensAt)}`)}</p>
                 <h2 id="bottle-detail">{bottle.title}</h2>
+                <p className="page-line">Sealed for {timeSpan(bottle.writingEndsAt, bottle.opensAt)}</p>
             </header>
 
             <div className="open-stage" aria-hidden="true">

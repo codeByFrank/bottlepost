@@ -4,7 +4,7 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-function plural(count: number, unit: string): string {
+export function plural(count: number, unit: string): string {
     return `${count} ${unit}${count === 1 ? '' : 's'}`
 }
 

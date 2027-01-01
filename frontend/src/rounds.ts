@@ -1,5 +1,5 @@
 import { WRITING_PERIODS, type Round, type WritingPeriod } from './api/bottles'
-import { formatDate } from './format'
+import { formatDate, localDay } from './format'
 
 /** "Round 2" from the second round on; the first round has no label. */
 export function roundLabel(round: number): string | null {
@@ -29,10 +29,7 @@ function addDays(from: Date, days: number): Date {
 
 /** The first day (yyyy-mm-dd, browser time zone) a bottle with this writing period can open. */
 export function firstOpeningDay(writingPeriod: WritingPeriod, today: Date = new Date()): string {
-    const date = addDays(today, periodDays(writingPeriod) + 1)
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
-    return `${date.getFullYear()}-${month}-${day}`
+    return localDay(addDays(today, periodDays(writingPeriod) + 1))
 }
 
 /** The moment the writing period ends if the bottle is created right now. */

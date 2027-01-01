@@ -3,6 +3,7 @@ import type { BottleDetail } from '../api/bottles'
 import { formatRemaining, shoreProgress, useServerNow } from '../countdown'
 import { formatDate } from '../format'
 import { withRound } from '../rounds'
+import AddToCalendar from './AddToCalendar'
 import Bottle from './Bottle'
 import EarlierRounds from './EarlierRounds'
 import MemberList from './MemberList'
@@ -27,6 +28,7 @@ export default function SealedBottle({ bottle, backButton, onOpened }: Readonly<
                 <p className="sealed-label">Opens in</p>
                 <p className="countdown">{formatRemaining(Date.parse(bottle.opensAt) - now)}</p>
                 <p className="sealed-on">on {formatDate(bottle.opensAt)}</p>
+                <AddToCalendar bottle={bottle} />
             </div>
             <div className="sealed-water">
                 <svg className="sealed-wave" viewBox="0 0 390 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
