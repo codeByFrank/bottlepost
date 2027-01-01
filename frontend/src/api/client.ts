@@ -18,6 +18,10 @@ export function getErrorMessage(error: unknown): string {
     return 'Something went wrong.'
 }
 
+export function isNotFound(error: unknown): boolean {
+    return axios.isAxiosError(error) && error.response?.status === 404
+}
+
 export function getFieldErrors(error: unknown): Record<string, string> {
     if (axios.isAxiosError<ProblemDetail>(error)) {
         return error.response?.data?.errors ?? {}

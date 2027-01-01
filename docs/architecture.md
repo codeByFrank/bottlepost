@@ -137,10 +137,11 @@ Errors:
 
 ## Frontend
 
-React 19, TypeScript, Vite, React Router, axios.
+React 19, TypeScript, Vite, axios.
 
 - All HTTP calls go through one axios client in `src/api/client.ts`; it turns `ProblemDetail` responses into readable error messages.
 - Every page shows loading, empty, error and success states.
+- A bottle's page has its own address, `/?bottle={id}`; the shore is `/`. Reloading and the browser's back and forward buttons follow it. The address is not an invitation: the server checks the membership on every load.
 - During development the Vite proxy forwards `/api` to `http://localhost:8080`.
 - Colors, fonts and motion come from the design prototype and live as CSS variables in one file.
 
@@ -170,6 +171,7 @@ flowchart LR
 | D7 | Database schema with Flyway migrations; Hibernate only validates (`ddl-auto=validate`) | Every schema change is a reviewed SQL file and runs the same locally, in tests and in production; Hibernate never changes the database on its own. |
 | D8 | Tests run against a real PostgreSQL with Testcontainers | The tests use the same database as production, so a difference between H2 and PostgreSQL cannot hide a bug. |
 | D9 | The sea view places bottles in rows by their order, not at an exact distance from the shore | Sealed bottles are sorted by opening date and fill a grid row by row, the later ones farther out. Every bottle has its own cell, so 20 bottles stay readable at 360 px and never cover each other; the exact dates are written under each bottle. |
+| D10 | The address of a bottle is a query parameter, handled with the browser's History API instead of a router library | There is only one page with an address. The server needs no extra route for reloading it, and the app needs no further dependency. |
 
 ## Open decisions
 

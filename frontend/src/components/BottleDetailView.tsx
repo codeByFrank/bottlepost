@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getBottle, type BottleDetail } from '../api/bottles'
-import { getErrorMessage } from '../api/client'
+import { getBottle, isBottleId, type BottleDetail } from '../api/bottles'
+import { getErrorMessage, isNotFound } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
 import { withRound } from '../rounds'
 import BackButton from './BackButton'
@@ -24,6 +24,10 @@ type State =
     | { kind: 'loaded'; bottle: BottleDetail }
     | { kind: 'error'; message: string }
 
+// The server answers the same for a bottle that does not exist and for one the user is not a member of,
+// so the page cannot tell them apart either.
+const NOT_FOUND = 'There is no bottle here, or you are not a member of it. To join a bottle, you need its invite link.'
+
 export default function BottleDetailView({ bottleId, onClose, justCreated = false }: Readonly<BottleDetailViewProps>) {
     const [state, setState] = useState<State>({ kind: 'loading' })
     const [thrownBack, setThrownBack] = useState(false)
@@ -42,7 +46,10 @@ export default function BottleDetailView({ bottleId, onClose, justCreated = fals
     const load = useCallback(() => {
         void getBottle(bottleId)
             .then((bottle) => setState({ kind: 'loaded', bottle }))
-            .catch((error: unknown) => setState({ kind: 'error', message: getErrorMessage(error) }))
+            .catch((error: unknown) => {
+                const notFound = !isBottleId(bottleId) || isNotFound(error)
+                setState({ kind: 'error', message: notFound ? NOT_FOUND : getErrorMessage(error) })
+            })
     }, [bottleId])
 
     useEffect(load, [load])
