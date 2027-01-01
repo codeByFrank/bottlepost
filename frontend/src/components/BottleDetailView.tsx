@@ -123,6 +123,7 @@ export default function BottleDetailView({ bottleId, onClose, justCreated = fals
                 bottleId={bottle.id}
                 initialText={bottle.text ?? ''}
                 initialGoals={(bottle.goals ?? []).map((goal) => goal.text)}
+                initialLink={bottle.link}
                 sealsAt={bottle.writingEndsAt}
                 onSaved={(saved) => setState({ kind: 'loaded', bottle: saved })}
             />

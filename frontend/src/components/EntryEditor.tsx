@@ -1,22 +1,33 @@
 import { useState, type SubmitEvent } from 'react'
-import { updateEntry, type BottleDetail } from '../api/bottles'
+import { updateEntry, type BottleDetail, type MemoryLink } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
 import { formatDateTime } from '../format'
 import { goalsError } from '../goals'
+import { EMPTY_LINK, toDraft } from '../memoryLink'
 import GoalsEditor from './GoalsEditor'
+import MemoryLinkEditor from './MemoryLinkEditor'
 import WritingPrompt from './WritingPrompt'
 
 type EntryEditorProps = {
     bottleId: string
     initialText: string
     initialGoals: string[]
+    initialLink?: MemoryLink
     sealsAt: string
     onSaved: (bottle: BottleDetail) => void
 }
 
-export default function EntryEditor({ bottleId, initialText, initialGoals, sealsAt, onSaved }: Readonly<EntryEditorProps>) {
+export default function EntryEditor({
+    bottleId,
+    initialText,
+    initialGoals,
+    initialLink,
+    sealsAt,
+    onSaved,
+}: Readonly<EntryEditorProps>) {
     const [text, setText] = useState(initialText)
     const [goals, setGoals] = useState(initialGoals)
+    const [link, setLink] = useState(() => toDraft(initialLink))
     const [saving, setSaving] = useState(false)
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
     const [error, setError] = useState<string | null>(null)
@@ -29,7 +40,7 @@ export default function EntryEditor({ bottleId, initialText, initialGoals, seals
         setError(null)
         setSaved(false)
         try {
-            const bottle = await updateEntry(bottleId, text, goals)
+            const bottle = await updateEntry(bottleId, text, goals, link ?? EMPTY_LINK)
             setSaved(true)
             onSaved(bottle)
         } catch (caught) {
@@ -65,6 +76,14 @@ export default function EntryEditor({ bottleId, initialText, initialGoals, seals
                 error={goalsError(fieldErrors)}
                 onChange={(changed) => {
                     setGoals(changed)
+                    setSaved(false)
+                }}
+            />
+            <MemoryLinkEditor
+                link={link}
+                fieldErrors={fieldErrors}
+                onChange={(changed) => {
+                    setLink(changed)
                     setSaved(false)
                 }}
             />

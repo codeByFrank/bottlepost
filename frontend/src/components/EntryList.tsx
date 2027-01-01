@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import type { Entry, Goal } from '../api/bottles'
 import { getErrorMessage } from '../api/client'
 import { stampLabel, tallyText } from '../goals'
+import MemoryLinkCard from './MemoryLinkCard'
 
 type EntryListProps = {
     entries: Entry[]
@@ -52,6 +53,7 @@ export default function EntryList({
                                 {entry.mine && <span className="you">You</span>}
                             </h4>
                             <p className="note-text">{entry.text}</p>
+                            {entry.link && <MemoryLinkCard link={entry.link} />}
                             <Goals entry={entry} onMark={onMark} />
                         </li>
                     ))}

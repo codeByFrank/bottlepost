@@ -47,11 +47,19 @@ export type Goal = {
     reached?: boolean
 }
 
+/** The link an author put into the bottle with their entry. Label and note can be missing. */
+export type MemoryLink = {
+    url: string
+    label?: string
+    note?: string
+}
+
 export type Entry = {
     authorName: string
     mine: boolean
     text: string
     goals: Goal[]
+    link?: MemoryLink
 }
 
 /** An opened round before the current one, with the entries the user may read. */
@@ -68,6 +76,7 @@ export type BottleDetail = Bottle & {
     members: Member[]
     text?: string
     goals?: Goal[]
+    link?: MemoryLink
     entries?: Entry[]
     earlierRounds: Round[]
 }
@@ -78,6 +87,7 @@ export type CreateBottleRequest = {
     writingPeriod: WritingPeriod
     opensAt: string
     goals: string[]
+    link?: MemoryLink
 }
 
 export async function createBottle(request: CreateBottleRequest): Promise<Bottle> {
@@ -95,8 +105,14 @@ export async function getBottle(id: string): Promise<BottleDetail> {
     return response.data
 }
 
-export async function updateEntry(id: string, text: string, goals: string[]): Promise<BottleDetail> {
-    const response = await api.put<BottleDetail>(`${bottlePath(id)}/entry`, { text, goals })
+/** A link with an empty url removes the memory link. */
+export async function updateEntry(
+    id: string,
+    text: string,
+    goals: string[],
+    link: MemoryLink,
+): Promise<BottleDetail> {
+    const response = await api.put<BottleDetail>(`${bottlePath(id)}/entry`, { text, goals, link })
     return response.data
 }
 
