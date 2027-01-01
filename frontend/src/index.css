@@ -2187,3 +2187,17 @@ button.stamp:hover:not(:disabled) {
   background: var(--accent);
   color: var(--on-accent);
 }
+
+/* ---------- opening date for the user's own calendar ---------- */
+.add-to-calendar {
+  margin-top: 12px;
+}
+
+.add-to-calendar p {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.add-to-calendar p:not(:empty) {
+  margin-top: 6px;
+}

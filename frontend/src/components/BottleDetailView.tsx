@@ -4,6 +4,7 @@ import { getErrorMessage, isNotFound } from '../api/client'
 import { formatDate, formatDateTime } from '../format'
 import { withRound } from '../rounds'
 import type { UnsavedEntry } from '../unsaved'
+import AddToCalendar from './AddToCalendar'
 import BackButton from './BackButton'
 import EarlierRounds from './EarlierRounds'
 import EntryEditor from './EntryEditor'
@@ -165,6 +166,7 @@ export default function BottleDetailView({
                     Open for writing until {formatDateTime(bottle.writingEndsAt)}. Then it is sealed until{' '}
                     {formatDate(bottle.opensAt)}, and nobody can read it, not even you.
                 </p>
+                <AddToCalendar bottle={bottle} />
             </header>
             {inviteFirst && <InviteLink bottleId={bottle.id} />}
             <EntryEditor
