@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { addressOf, bottleIdFromSearch } from './address'
 import { getErrorMessage } from './api/client'
 import { getMe, LOGIN_URL, logout, type Me } from './api/auth'
 import NewBottleForm from './components/NewBottleForm'
@@ -26,7 +27,8 @@ const PHASES: ReadonlyArray<{ look: BottleLook; title: string; text: string }> =
 export default function App() {
     const [state, setState] = useState<State>({ kind: 'loading' })
     const [refreshKey, setRefreshKey] = useState(0)
-    const [selectedBottleId, setSelectedBottleId] = useState<string | null>(null)
+    // Follows the address, so that reloading and the browser's back button lead to the expected bottle.
+    const [selectedBottleId, setSelectedBottleId] = useState(() => bottleIdFromSearch(window.location.search))
     const [joinError, setJoinError] = useState<string | null>(null)
     // Kept only while the page is open; nothing is stored in the browser.
     const [view, setView] = useState<SeaView>('sea')
@@ -41,6 +43,24 @@ export default function App() {
         setFocusNew(true)
     }
 
+    /** Goes to a bottle's page, or to the shore with null, as a new step in the browser's history. */
+    function goTo(bottleId: string | null) {
+        window.history.pushState(null, '', addressOf(bottleId))
+        setSelectedBottleId(bottleId)
+    }
+
+    // The browser's back and forward buttons change the address first; the page follows.
+    useEffect(() => {
+        function followAddress() {
+            setSelectedBottleId(bottleIdFromSearch(window.location.search))
+            setWritingNew(false)
+            setFocusNew(false)
+            setCreatedBottleId(null)
+        }
+        window.addEventListener('popstate', followAddress)
+        return () => window.removeEventListener('popstate', followAddress)
+    }, [])
+
     useEffect(() => {
         rememberInviteFromUrl()
         void getMe()
@@ -54,6 +74,7 @@ export default function App() {
                 if (inviteCode) {
                     try {
                         const bottle = await joinBottle(inviteCode)
+                        window.history.pushState(null, '', addressOf(bottle.id))
                         setSelectedBottleId(bottle.id)
                     } catch (error) {
                         setJoinError(getErrorMessage(error))
@@ -66,6 +87,7 @@ export default function App() {
     async function handleLogout() {
         try {
             await logout()
+            window.history.replaceState(null, '', addressOf(null))
             setSelectedBottleId(null)
             setWritingNew(false)
             setCreatedBottleId(null)
@@ -129,7 +151,7 @@ export default function App() {
                                     setRefreshKey((key) => key + 1)
                                     setWritingNew(false)
                                     setCreatedBottleId(bottle.id)
-                                    setSelectedBottleId(bottle.id)
+                                    goTo(bottle.id)
                                 }}
                             />
                         )}
@@ -139,7 +161,7 @@ export default function App() {
                                     key={refreshKey}
                                     view={view}
                                     onViewChange={setView}
-                                    onSelect={setSelectedBottleId}
+                                    onSelect={goTo}
                                     onNew={() => setWritingNew(true)}
                                     focusNew={focusNew}
                                 />
@@ -153,7 +175,7 @@ export default function App() {
                                 onClose={() => {
                                     setFocusNew(false)
                                     setCreatedBottleId(null)
-                                    setSelectedBottleId(null)
+                                    goTo(null)
                                 }}
                             />
                         )}

@@ -4,6 +4,10 @@ import { api } from './client'
 // is put into a request path, so a broken or manipulated id can never point at another endpoint.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
+export function isBottleId(id: string): boolean {
+    return UUID_PATTERN.test(id.toLowerCase())
+}
+
 function bottlePath(id: string): string {
     const safeId = id.toLowerCase().replace(/[^0-9a-f-]/g, '')
     if (!UUID_PATTERN.test(safeId)) {
