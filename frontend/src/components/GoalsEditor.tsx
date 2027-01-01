@@ -1,21 +1,29 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { addGoal, GOAL_MAX_LENGTH, MAX_GOALS, removeGoal } from '../goals'
 
 type GoalsEditorProps = {
     goals: string[]
     onChange: (goals: string[]) => void
+    /** A goal that is typed but not added yet; the forms save it too, so that it is never lost. */
+    newGoal: string
+    onNewGoalChange: (newGoal: string) => void
     error?: string
 }
 
 // Goals for the opening day. The list is only kept here; it is sent together with the entry.
-export default function GoalsEditor({ goals, onChange, error }: Readonly<GoalsEditorProps>) {
-    const [draft, setDraft] = useState('')
+export default function GoalsEditor({
+    goals,
+    onChange,
+    newGoal,
+    onNewGoalChange,
+    error,
+}: Readonly<GoalsEditorProps>) {
     const id = useId()
     const full = goals.length >= MAX_GOALS
 
     function add() {
-        onChange(addGoal(goals, draft))
-        setDraft('')
+        onChange(addGoal(goals, newGoal))
+        onNewGoalChange('')
     }
 
     return (
@@ -46,12 +54,12 @@ export default function GoalsEditor({ goals, onChange, error }: Readonly<GoalsEd
                 <label className="sr-only" htmlFor={`${id}-goal`}>New goal</label>
                 <input
                     id={`${id}-goal`}
-                    value={draft}
+                    value={newGoal}
                     maxLength={GOAL_MAX_LENGTH}
                     autoComplete="off"
                     placeholder="e.g. finish my project"
                     disabled={full}
-                    onChange={(event) => setDraft(event.target.value)}
+                    onChange={(event) => onNewGoalChange(event.target.value)}
                     onKeyDown={(event) => {
                         // Enter adds the goal instead of sending the whole form.
                         if (event.key === 'Enter') {
@@ -60,7 +68,7 @@ export default function GoalsEditor({ goals, onChange, error }: Readonly<GoalsEd
                         }
                     }}
                 />
-                <button type="button" disabled={full || !draft.trim()} onClick={add}>Add</button>
+                <button type="button" disabled={full || !newGoal.trim()} onClick={add}>Add</button>
             </div>
             {error && <p role="alert">{error}</p>}
             <p className="help">

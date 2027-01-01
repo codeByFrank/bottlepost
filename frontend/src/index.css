@@ -2135,3 +2135,55 @@ button.stamp:hover:not(:disabled) {
 .link-card .hint {
   margin-top: 8px;
 }
+
+/* ---------- nothing written gets lost: save state, login hint, question before leaving ---------- */
+.save-state {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.login-again a {
+  color: inherit;
+}
+
+.new-bottle > .login-again {
+  margin-top: 12px;
+}
+
+.leave-dialog {
+  width: min(420px, calc(100vw - 32px));
+  margin: auto;
+  padding: 22px 20px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--on-surface);
+  --ring: var(--on-surface);
+  box-shadow: 0 0 0 1px var(--hairline), 0 18px 36px -12px var(--shadow);
+}
+
+.leave-dialog::backdrop {
+  background: rgba(6, 26, 33, 0.6);
+}
+
+.leave-dialog h2 {
+  margin-bottom: 8px;
+}
+
+.leave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.leave-actions button {
+  flex: 1 1 auto;
+}
+
+.leave-actions button:first-child {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
