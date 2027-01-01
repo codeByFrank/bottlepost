@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { createBottle, type Bottle, type WritingPeriod } from '../api/bottles'
 import { getErrorMessage, getFieldErrors } from '../api/client'
 import { goalsError } from '../goals'
+import type { MemoryLinkDraft } from '../memoryLink'
 import { sealingDay, startOfDayInBrowserTimeZone } from '../rounds'
 import BackButton from './BackButton'
 import GoalsEditor from './GoalsEditor'
+import MemoryLinkEditor from './MemoryLinkEditor'
 import PeriodFields from './PeriodFields'
 import WritingPrompt from './WritingPrompt'
 
@@ -18,6 +20,7 @@ export default function NewBottleForm({ onCreated, onClose }: Readonly<NewBottle
     const [title, setTitle] = useState('')
     const [text, setText] = useState('')
     const [goals, setGoals] = useState<string[]>([])
+    const [link, setLink] = useState<MemoryLinkDraft | null>(null)
     const [writingPeriod, setWritingPeriod] = useState<WritingPeriod>('ONE_WEEK')
     const [openingDate, setOpeningDate] = useState('')
     const [saving, setSaving] = useState(false)
@@ -42,6 +45,7 @@ export default function NewBottleForm({ onCreated, onClose }: Readonly<NewBottle
                 writingPeriod,
                 opensAt: openingDate ? startOfDayInBrowserTimeZone(openingDate) : '',
                 goals,
+                link: link ?? undefined,
             })
             onCreated(bottle)
         } catch (caught) {
@@ -101,6 +105,7 @@ export default function NewBottleForm({ onCreated, onClose }: Readonly<NewBottle
                 />
                 {fieldErrors.text && <p role="alert">{fieldErrors.text}</p>}
                 <GoalsEditor goals={goals} onChange={setGoals} error={goalsError(fieldErrors)} />
+                <MemoryLinkEditor link={link} onChange={setLink} fieldErrors={fieldErrors} />
             </div>
 
             <button type="submit" className="wide" disabled={saving}>
